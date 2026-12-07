@@ -24,8 +24,31 @@
   </ul>
 </section>
 
-{# Phase 2 adds: category chips and popular products here.
-   Phase 3 adds: delivery areas and charges. #}
+{% from "partials/product_card.html" import product_card %}
+{% if categories %}
+<section class="container section" aria-labelledby="cat-title">
+  <h2 id="cat-title">{{ t('home.categories') }}</h2>
+  <ul class="chips">
+    {% for c in categories %}
+    <li><a class="chip" href="/products?category={{ c.slug }}">{{ loc(c, 'name') }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if popular %}
+<section class="container section" aria-labelledby="popular-title">
+  <div class="section-head">
+    <h2 id="popular-title">{{ t('home.popular') }}</h2>
+    <a href="/products">{{ t('home.see_all') }}</a>
+  </div>
+  <div class="product-grid">
+    {% for p in popular %}{{ product_card(p) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# Phase 3 adds: delivery areas and charges. #}
 
 <section class="container section">
   <div class="kits-banner">

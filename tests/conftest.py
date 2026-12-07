@@ -29,3 +29,23 @@ def db_conn():
     with db.connect_direct() as conn:
         db.init_schema(conn)
         yield conn
+
+
+ALL_TABLES = (
+    "order_items, orders, kit_items, kits, product_views, products, categories, "
+    "delivery_areas, settings, inquiries, admins"
+)
+
+
+@pytest.fixture
+def sample_db(db_conn):
+    """Empty the TEST database, then load the sample catalog."""
+    from app.config import settings
+    from scripts.sample_data import add_samples
+
+    # Safety: never empty a database that is not the test database.
+    assert settings.db_name.endswith("_test"), "Refusing to TRUNCATE a non-test database"
+    with db_conn.transaction():
+        db_conn.execute(f"TRUNCATE {ALL_TABLES} RESTART IDENTITY CASCADE")
+    add_samples(db_conn)
+    return db_conn

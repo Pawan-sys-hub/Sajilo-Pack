@@ -24,6 +24,7 @@
       </ul>
     </section>
 
+    {% if shop.whatsapp or shop.maps_url or shop.business_url or shop.facebook_url %}
     <section aria-labelledby="footer-follow">
       <h2 id="footer-follow" class="footer-title">{{ t('footer.follow') }}</h2>
       <ul class="footer-links">
@@ -41,6 +42,7 @@
         {% endif %}
       </ul>
     </section>
+    {% endif %}
   </div>
   <div class="container footer-bottom">
     <p>{{ t('footer.note') }}</p>

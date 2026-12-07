@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% set hide_header_search = true %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/product_card.html" import product_card %}
+
+{% block title %}{{ t('products.title') }} | {{ t('site.name') }}{% endblock %}
+
+{% block content %}
+<div class="container section">
+  <h1>{{ t('products.title') }}</h1>
+
+  {# Search on this page keeps the chosen category and use. #}
+  <form class="search search-page" action="/products" method="get" role="search">
+    <label class="visually-hidden" for="page-search">{{ t('search.label') }}</label>
+    <input id="page-search" name="q" type="search" maxlength="80" value="{{ filters.q }}"
+           placeholder="{{ t('search.placeholder') }}">
+    {% if filters.category %}<input type="hidden" name="category" value="{{ filters.category }}">{% endif %}
+    {% if filters.use %}<input type="hidden" name="use" value="{{ filters.use }}">{% endif %}
+    <button type="submit" class="search-btn">{{ icon('search', 20) }}<span class="visually-hidden">{{ t('search.button') }}</span></button>
+  </form>
+
+  <nav class="filters" aria-label="{{ t('products.filter_category') }}">
+    <h2 class="filter-title">{{ t('products.filter_category') }}</h2>
+    <ul class="chips">
+      <li><a class="chip" href="{{ url_with('/products', filters, category='') }}" {% if not filters.category %}aria-current="true"{% endif %}>{{ t('products.all') }}</a></li>
+      {% for c in categories %}
+      <li><a class="chip" href="{{ url_with('/products', filters, category=c.slug) }}" {% if filters.category == c.slug %}aria-current="true"{% endif %}>{{ loc(c, 'name') }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  <nav class="filters" aria-label="{{ t('products.filter_use') }}">
+    <h2 class="filter-title">{{ t('products.filter_use') }}</h2>
+    <ul class="chips">
+      <li><a class="chip" href="{{ url_with('/products', filters, use='') }}" {% if not filters.use %}aria-current="true"{% endif %}>{{ t('products.all') }}</a></li>
+      {% for u in uses %}
+      <li><a class="chip" href="{{ url_with('/products', filters, use=u) }}" {% if filters.use == u %}aria-current="true"{% endif %}>{{ t('use.' ~ u) }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  <p class="result-count" role="status">
+    {% if filters.q %}{{ t('products.results_for', count=total, q=filters.q) }}{% else %}{{ t('products.count', count=total) }}{% endif %}
+  </p>
+
+  {% if products %}
+  <div class="product-grid">
+    {% for p in products %}{{ product_card(p) }}{% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty">
+    <p>{{ t('products.none') }}</p>
+    <a class="btn btn-outline" href="/products">{{ t('products.clear') }}</a>
+  </div>
+  {% endif %}
+
+  {% if page_count > 1 %}
+  <nav class="pager" aria-label="{{ t('products.pages') }}">
+    {% if page > 1 %}<a class="btn btn-outline" href="{{ url_with('/products', filters, page=page - 1) }}">{{ t('products.prev') }}</a>{% endif %}
+    <span>{{ t('products.page_of', page=page, count=page_count) }}</span>
+    {% if page < page_count %}<a class="btn btn-outline" href="{{ url_with('/products', filters, page=page + 1) }}">{{ t('products.next') }}</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

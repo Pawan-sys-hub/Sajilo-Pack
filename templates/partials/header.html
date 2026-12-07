@@ -6,6 +6,8 @@
       <span class="brand-name">{{ t('site.name') }}</span>
     </a>
 
+    {# The products page has its own search (it keeps the filters), so skip this one there. #}
+    {% if not hide_header_search %}
     <form class="search" action="/products" method="get" role="search">
       <label class="visually-hidden" for="site-search">{{ t('search.label') }}</label>
       <input id="site-search" name="q" type="search" maxlength="80"
@@ -14,6 +16,7 @@
         {{ icon('search', 20) }}<span class="visually-hidden">{{ t('search.button') }}</span>
       </button>
     </form>
+    {% endif %}
 
     {# Wide-screen navigation. Phones use the bottom bar instead. #}
     <nav class="top-nav" aria-label="{{ t('a11y.main_nav') }}">

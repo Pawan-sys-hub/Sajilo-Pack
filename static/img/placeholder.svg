@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <!-- Shown when a product has no photo yet. -->
+  <rect width="400" height="400" fill="#E6F2F0"/>
+  <g fill="none" stroke="#0F766E" stroke-width="10" stroke-linejoin="round" opacity="0.55">
+    <path d="M120 165 L200 200 L280 165 L280 255 L200 290 L120 255 Z"/>
+    <path d="M120 165 L200 130 L280 165"/>
+    <path d="M200 200 L200 290"/>
+  </g>
+</svg>

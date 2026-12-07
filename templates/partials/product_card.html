@@ -1,0 +1,24 @@
+{# One product in a grid. Expects `p` (a product row). #}
+{% macro product_card(p) -%}
+{% set status = stock_status(p) %}
+<article class="product-card">
+  <a class="product-card-link" href="/products/{{ p.slug }}">
+    <div class="product-card-img">
+      <img src="{{ ('/static/uploads/' ~ p.image_path) if p.image_path else PLACEHOLDER_IMG }}"
+           alt="{{ loc(p, 'name') }}" width="400" height="400" loading="lazy" decoding="async">
+      {% if p.is_sample %}<span class="badge badge-sample">{{ t('product.sample') }}</span>{% endif %}
+    </div>
+    <h3 class="product-card-name">{{ loc(p, 'name') }}</h3>
+  </a>
+  <p class="product-card-meta">{% if p.size %}{{ p.size }} · {% endif %}{{ t('product.per_unit', unit=p.unit) }}</p>
+  <div class="product-card-bottom">
+    {% if p.bulk_only %}
+      <span class="price price-quote">{{ t('product.bulk_only') }}</span>
+    {% else %}
+      <span class="price">{{ p.price | rupees }}</span>
+    {% endif %}
+    <span class="badge badge-stock badge-{{ status }}">{{ t('stock.' ~ status) }}</span>
+  </div>
+  {# Phase 3: round "+" add-to-cart button goes here. #}
+</article>
+{%- endmacro %}

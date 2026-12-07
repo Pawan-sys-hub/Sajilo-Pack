@@ -52,6 +52,14 @@ python run.py
 This checks the database connection, creates the tables, and starts the site at
 http://127.0.0.1:8000
 
+## Sample data (for trying the site)
+
+```bash
+python -m scripts.sample_data            # add 12 SAMPLE products (fake round prices)
+python -m scripts.sample_data --remove   # delete all sample products
+```
+Sample products show an orange "Sample" badge. Remove them before going live.
+
 ## 4. Test
 
 ```bash

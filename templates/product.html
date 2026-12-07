@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/product_card.html" import product_card %}
+
+{% set p = product %}
+{% set name = loc(p, 'name') %}
+{% set page_url = SITE_URL ~ '/products/' ~ p.slug %}
+{% set status = stock_status(p) %}
+
+{% block title %}{{ name }} | {{ t('site.name') }}{% endblock %}
+{% block description %}{{ (loc(p, 'description') or t('site.description'))[:155] }}{% endblock %}
+
+{% block content %}
+<div class="container section">
+  <nav class="breadcrumb" aria-label="{{ t('product.breadcrumb') }}">
+    <a href="/products">{{ t('nav.products') }}</a> /
+    <a href="/products?category={{ p.category_slug }}">{{ loc(p, 'category_name') }}</a>
+  </nav>
+
+  <div class="product-detail">
+    <div class="product-photo">
+      <img src="{{ ('/static/uploads/' ~ p.image_path) if p.image_path else PLACEHOLDER_IMG }}"
+           alt="{{ name }}" width="800" height="800" decoding="async">
+      {% if p.is_sample %}<span class="badge badge-sample">{{ t('product.sample') }}</span>{% endif %}
+    </div>
+
+    <div class="product-info">
+      <h1>{{ name }}</h1>
+
+      {% if p.bulk_only %}
+        <p class="price price-big price-quote">{{ t('product.bulk_only') }}</p>
+        <p>{{ t('product.bulk_only_text') }}</p>
+      {% else %}
+        <p class="price price-big">{{ p.price | rupees }} <span class="price-unit">{{ t('product.per_unit', unit=p.unit) }}</span></p>
+        <p class="muted small">{{ t('product.price_updated', date=p.price_updated_at | nepal_date) }}</p>
+      {% endif %}
+
+      <p><span class="badge badge-stock badge-{{ status }}">{{ t('stock.' ~ status) }}</span></p>
+
+      <dl class="spec-list">
+        {% if p.size %}<div><dt>{{ t('product.size') }}</dt><dd>{{ p.size }}</dd></div>{% endif %}
+        {% if p.material %}<div><dt>{{ t('product.material') }}</dt><dd>{{ p.material }}</dd></div>{% endif %}
+        <div><dt>{{ t('product.unit') }}</dt><dd>{{ p.unit }}</dd></div>
+        <div><dt>{{ t('product.min_qty') }}</dt><dd>{{ p.min_qty }}</dd></div>
+      </dl>
+
+      {% if loc(p, 'description') %}<p class="product-description">{{ loc(p, 'description') }}</p>{% endif %}
+
+      <div class="button-row">
+        {# Phase 3: quantity + "Add to cart" form goes here. #}
+        {% if p.bulk_only %}
+          <a class="btn btn-primary" href="/bulk">{{ t('home.bulk_quote') }}</a>
+        {% endif %}
+        {% set wa = whatsapp_link(t('product.whatsapp_message', name=name, url=page_url)) %}
+        {% if wa %}
+          <a class="btn btn-outline" href="{{ wa }}" rel="noopener" target="_blank">{{ icon('chat', 20) }} {{ t('product.ask_whatsapp') }}</a>
+        {% endif %}
+      </div>
+
+      <section class="share" aria-labelledby="share-title">
+        <h2 id="share-title" class="filter-title">{{ t('product.share') }}</h2>
+        <div class="button-row">
+          <a class="btn btn-small" href="https://wa.me/?text={{ (name ~ ' ' ~ page_url) | urlencode }}" rel="noopener" target="_blank">{{ t('share.whatsapp') }}</a>
+          <a class="btn btn-small" href="https://www.facebook.com/sharer/sharer.php?u={{ page_url | urlencode }}" rel="noopener" target="_blank">{{ t('share.facebook') }}</a>
+          <button type="button" class="btn btn-small" data-copy="{{ page_url }}" data-copied="{{ t('share.copied') }}">
+            <span data-copy-label>{{ t('share.copy') }}</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  {% if related %}
+  <section class="section" aria-labelledby="related-title">
+    <h2 id="related-title">{{ t('product.related') }}</h2>
+    <div class="product-grid">
+      {% for r in related %}{{ product_card(r) }}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
