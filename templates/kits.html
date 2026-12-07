@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+
+{% block title %}{{ t('kits.title') }} | {{ t('site.name') }}{% endblock %}
+{% block description %}{{ t('kits.intro') }}{% endblock %}
+
+{% block content %}
+<div class="page-head page-head-teal">
+  <div class="container page-head-split">
+    <div>
+      <p class="eyebrow eyebrow-light">{{ icon('box', 16) }} {{ t('home.kits_eyebrow') }}</p>
+      <h1>{{ t('kits.title') }}</h1>
+      <p class="lead">{{ t('kits.intro') }}</p>
+    </div>
+    <img src="/static/img/kit.svg" alt="" width="240" height="190">
+  </div>
+</div>
+
+<div class="container section">
+  {% if kits %}
+  <div class="kit-grid">
+    {% for kit in kits %}
+    <article class="kit-card" id="kit-{{ kit.id }}">
+      <div class="kit-card-head">
+        <span class="card-icon">{{ icon('box', 26) }}</span>
+        <div>
+          <h2>{{ loc(kit, 'name') }}</h2>
+          <p class="muted small">{{ t('kits.item_count', count=kit['items'] | length) }}</p>
+        </div>
+      </div>
+      {% if loc(kit, 'description') %}<p>{{ loc(kit, 'description') }}</p>{% endif %}
+      <ul class="kit-items">
+        {% for item in kit['items'] %}
+        <li class="{% if not item.buyable %}kit-item-off{% endif %}">
+          <img src="{{ product_image(item) }}" alt="" width="48" height="48" loading="lazy">
+          <span class="kit-item-name"><a href="/products/{{ item.slug }}">{{ loc(item, 'name') }}</a>
+            <small>{{ item.kit_qty }} × {{ item.price | rupees }} / {{ item.unit }}</small></span>
+          <span class="kit-item-total">{% if item.buyable %}{{ (item.price * item.kit_qty) | rupees }}{% else %}<span class="badge badge-out">{{ t('stock.out') }}</span>{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="kit-card-foot">
+        <div>
+          <span class="muted small">{{ t('kits.total_today') }}</span>
+          <p class="price price-big">{{ kit.total | rupees }}</p>
+        </div>
+        <form method="post" action="/kits/{{ kit.id }}/add">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-primary btn-lg" {% if not kit.total %}disabled{% endif %}>{{ icon('cart', 20) }} {{ t('kits.add_all') }}</button>
+        </form>
+      </div>
+      {% if not kit.all_available %}<p class="note note-warn small">{{ icon('alert', 16) }} {{ t('kits.some_missing') }}</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <img src="/static/img/kit.svg" alt="" width="200" height="160">
+    <h2>{{ t('kits.none_title') }}</h2>
+    <p>{{ t('kits.none') }}</p>
+    <a class="btn btn-primary" href="/products">{{ t('home.shop_now') }}</a>
+  </div>
+  {% endif %}
+
+  <div class="cta-strip">
+    <div><h2>{{ t('kits.custom_title') }}</h2><p>{{ t('kits.custom_text') }}</p></div>
+    <a class="btn btn-accent btn-lg" href="/bulk">{{ t('home.bulk_quote') }} {{ icon('arrow-right', 20) }}</a>
+  </div>
+</div>
+{% endblock %}

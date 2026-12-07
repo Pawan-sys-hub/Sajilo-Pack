@@ -1,0 +1,15 @@
+{# Items and totals of a placed order (uses `order` and `items`). #}
+<ul class="summary-lines">
+  {% for item in items %}
+  <li>
+    <img src="{{ product_image(item) }}" alt="" width="48" height="48" loading="lazy">
+    <span>{{ item.product_name }}<small>{{ item.quantity }} × {{ item.unit_price | rupees }} / {{ item.unit }}</small></span>
+    <strong>{{ item.line_total | rupees }}</strong>
+  </li>
+  {% endfor %}
+</ul>
+<dl class="totals">
+  <div><dt>{{ t('cart.subtotal') }}</dt><dd>{{ order.subtotal | rupees }}</dd></div>
+  <div><dt>{{ t('cart.delivery') }} ({{ order.delivery_area_name }})</dt><dd>{{ order.delivery_fee | rupees if order.delivery_fee else t('cart.free') }}</dd></div>
+  <div class="totals-grand"><dt>{{ t('cart.total') }}</dt><dd>{{ order.total | rupees }}</dd></div>
+</dl>

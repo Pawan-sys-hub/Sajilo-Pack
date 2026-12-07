@@ -1,46 +1,83 @@
 {% extends "base.html" %}
 {% from "partials/icons.html" import icon %}
+{% from "partials/product_card.html" import product_card with context %}
 
 {% block content %}
+{# ---------- Hero ---------- #}
 <section class="hero">
-  <div class="container hero-inner">
+  <div class="container hero-grid">
     <div class="hero-text">
-      <h1>{{ t('home.hero_title') }}</h1>
+      <p class="eyebrow">{{ icon('sparkle', 16) }} {{ t('home.eyebrow') }}</p>
+      <h1>{{ t('home.hero_title_1') }} <span class="highlight">{{ t('home.hero_title_2') }}</span></h1>
       <p class="lead">{{ t('home.hero_text') }}</p>
       <div class="button-row">
-        <a class="btn btn-primary" href="/products">{{ t('home.shop_now') }} {{ icon('arrow-right', 20) }}</a>
-        <a class="btn btn-outline" href="/bulk">{{ t('home.bulk_quote') }}</a>
+        <a class="btn btn-primary btn-lg" href="/products">{{ t('home.shop_now') }} {{ icon('arrow-right', 20) }}</a>
+        <a class="btn btn-ghost btn-lg" href="/bulk">{{ icon('building', 20) }} {{ t('home.bulk_quote') }}</a>
+      </div>
+      <ul class="hero-points">
+        <li>{{ icon('check', 18) }} {{ t('home.point_cod') }}</li>
+        <li>{{ icon('check', 18) }} {{ t('home.point_pan') }}</li>
+        <li>{{ icon('check', 18) }} {{ t('home.point_valley') }}</li>
+      </ul>
+    </div>
+    <div class="hero-art">
+      <img src="/static/img/hero.svg" alt="" width="560" height="480">
+      <div class="float-card float-card-1">
+        <span class="float-icon">{{ icon('shield', 22) }}</span>
+        <span><strong>18+</strong> {{ t('home.float_years') }}</span>
+      </div>
+      <div class="float-card float-card-2">
+        <span class="float-icon float-icon-amber">{{ icon('cash', 22) }}</span>
+        <span><strong>{{ t('home.float_cod_title') }}</strong> {{ t('home.float_cod') }}</span>
       </div>
     </div>
   </div>
 </section>
 
-<section class="trust" aria-label="{{ t('home.trust_years') }}">
+{# ---------- Trust strip ---------- #}
+<section class="trust" aria-label="{{ t('home.trust_label') }}">
   <ul class="container trust-list">
-    <li>{{ icon('shield') }}<span>{{ t('home.trust_years') }}</span></li>
-    <li>{{ icon('cash') }}<span>{{ t('home.trust_cod') }}</span></li>
-    <li>{{ icon('receipt') }}<span>{{ t('home.trust_pan') }}</span></li>
-    <li>{{ icon('truck') }}<span>{{ t('home.trust_valley') }}</span></li>
+    <li><span class="trust-icon">{{ icon('shield') }}</span><span><strong>{{ t('home.trust_years') }}</strong><small>{{ t('home.trust_years_sub') }}</small></span></li>
+    <li><span class="trust-icon">{{ icon('cash') }}</span><span><strong>{{ t('home.trust_cod') }}</strong><small>{{ t('home.trust_cod_sub') }}</small></span></li>
+    <li><span class="trust-icon">{{ icon('receipt') }}</span><span><strong>{{ t('home.trust_pan') }}</strong><small>{{ t('home.trust_pan_sub') }}</small></span></li>
+    <li><span class="trust-icon">{{ icon('truck') }}</span><span><strong>{{ t('home.trust_valley') }}</strong><small>{{ t('home.trust_valley_sub') }}</small></span></li>
   </ul>
 </section>
 
-{% from "partials/product_card.html" import product_card %}
+{# ---------- Categories ---------- #}
 {% if categories %}
 <section class="container section" aria-labelledby="cat-title">
-  <h2 id="cat-title">{{ t('home.categories') }}</h2>
-  <ul class="chips">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">{{ t('home.cat_eyebrow') }}</p>
+      <h2 id="cat-title">{{ t('home.categories') }}</h2>
+    </div>
+    <a class="link-arrow" href="/products">{{ t('home.see_all') }} {{ icon('arrow-right', 18) }}</a>
+  </div>
+  <div class="category-grid">
     {% for c in categories %}
-    <li><a class="chip" href="/products?category={{ c.slug }}">{{ loc(c, 'name') }}</a></li>
+    <a class="category-card category-{{ loop.index0 % 3 }}" href="/products?category={{ c.slug }}">
+      <img src="{{ product_image({'category_slug': c.slug}) }}" alt="" width="160" height="160" loading="lazy">
+      <span class="category-card-text">
+        <strong>{{ loc(c, 'name') }}</strong>
+        <small>{{ t('home.cat_count', count=c.product_count) }}</small>
+      </span>
+      <span class="category-arrow">{{ icon('arrow-right', 20) }}</span>
+    </a>
     {% endfor %}
-  </ul>
+  </div>
 </section>
 {% endif %}
 
+{# ---------- Popular products ---------- #}
 {% if popular %}
 <section class="container section" aria-labelledby="popular-title">
   <div class="section-head">
-    <h2 id="popular-title">{{ t('home.popular') }}</h2>
-    <a href="/products">{{ t('home.see_all') }}</a>
+    <div>
+      <p class="eyebrow">{{ t('home.popular_eyebrow') }}</p>
+      <h2 id="popular-title">{{ t('home.popular') }}</h2>
+    </div>
+    <a class="link-arrow" href="/products?sort=popular">{{ t('home.see_all') }} {{ icon('arrow-right', 18) }}</a>
   </div>
   <div class="product-grid">
     {% for p in popular %}{{ product_card(p) }}{% endfor %}
@@ -48,26 +85,115 @@
 </section>
 {% endif %}
 
-{# Phase 3 adds: delivery areas and charges. #}
-
-<section class="container section">
-  <div class="kits-banner">
-    <div>
-      <h2>{{ t('home.kits_title') }}</h2>
-      <p>{{ t('home.kits_text') }}</p>
+{# ---------- How it works ---------- #}
+<section class="how" aria-labelledby="how-title">
+  <div class="container">
+    <div class="section-head section-head-center">
+      <div>
+        <p class="eyebrow">{{ t('home.how_eyebrow') }}</p>
+        <h2 id="how-title">{{ t('home.how_title') }}</h2>
+      </div>
     </div>
-    <a class="btn btn-accent" href="/kits">{{ t('home.kits_button') }}</a>
+    <ol class="steps">
+      <li><span class="step-num">1</span><span class="step-icon">{{ icon('cart', 28) }}</span><h3>{{ t('home.step1') }}</h3><p>{{ t('home.step1_text') }}</p></li>
+      <li><span class="step-num">2</span><span class="step-icon">{{ icon('phone', 28) }}</span><h3>{{ t('home.step2') }}</h3><p>{{ t('home.step2_text') }}</p></li>
+      <li><span class="step-num">3</span><span class="step-icon">{{ icon('truck', 28) }}</span><h3>{{ t('home.step3') }}</h3><p>{{ t('home.step3_text') }}</p></li>
+    </ol>
   </div>
 </section>
 
-<section class="container section">
-  <div class="card bulk-card">
-    {{ icon('building', 32) }}
-    <div>
-      <h2>{{ t('home.bulk_title') }}</h2>
-      <p>{{ t('home.bulk_text') }}</p>
+{# ---------- Starter kits ---------- #}
+<section class="container section" aria-labelledby="kits-title">
+  <div class="kits-banner">
+    <div class="kits-banner-text">
+      <p class="eyebrow eyebrow-light">{{ icon('box', 16) }} {{ t('home.kits_eyebrow') }}</p>
+      <h2 id="kits-title">{{ t('home.kits_title') }}</h2>
+      <p>{{ t('home.kits_text') }}</p>
+      <a class="btn btn-accent btn-lg" href="/kits">{{ t('home.kits_button') }} {{ icon('arrow-right', 20) }}</a>
     </div>
-    <a class="btn btn-primary" href="/bulk">{{ t('home.bulk_quote') }}</a>
+    {% if kits %}
+    <ul class="kits-banner-list">
+      {% for kit in kits %}
+      <li>
+        <a href="/kits#kit-{{ kit.id }}">
+          <span class="kit-mini-icon">{{ icon('box', 22) }}</span>
+          <span><strong>{{ loc(kit, 'name') }}</strong><small>{{ t('kits.item_count', count=kit['items'] | length) }} · {{ kit.total | rupees }}</small></span>
+          {{ icon('chevron-right', 18) }}
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <img class="kits-banner-art" src="/static/img/kit.svg" alt="" width="280" height="220" loading="lazy">
+    {% endif %}
+  </div>
+</section>
+
+{# ---------- Newest ---------- #}
+{% if newest %}
+<section class="container section" aria-labelledby="new-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">{{ t('home.new_eyebrow') }}</p>
+      <h2 id="new-title">{{ t('home.newest') }}</h2>
+    </div>
+    <a class="link-arrow" href="/products?sort=newest">{{ t('home.see_all') }} {{ icon('arrow-right', 18) }}</a>
+  </div>
+  <div class="product-grid">
+    {% for p in newest %}{{ product_card(p) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ---------- Delivery + bulk ---------- #}
+<section class="container section two-up">
+  <div class="card delivery-card" aria-labelledby="delivery-title">
+    <div class="card-head">
+      <span class="card-icon">{{ icon('truck', 26) }}</span>
+      <h2 id="delivery-title">{{ t('home.delivery_title') }}</h2>
+    </div>
+    {% if areas %}
+    <ul class="area-list">
+      {% for a in areas %}
+      <li><span>{{ icon('map', 18) }} {{ loc(a, 'name') }}</span><strong>{{ a.fee | rupees if a.fee else t('cart.free') }}</strong></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">{{ t('home.delivery_none') }}</p>
+    {% endif %}
+    {% if shop.free_delivery_over %}<p class="note note-success">{{ icon('sparkle', 18) }} {{ t('home.free_over', amount=shop.free_delivery_over | rupees) }}</p>{% endif %}
+    {% if shop.min_order %}<p class="note">{{ icon('info', 18) }} {{ t('home.min_order', amount=shop.min_order | rupees) }}</p>{% endif %}
+    <a class="link-arrow" href="/delivery">{{ t('home.delivery_more') }} {{ icon('arrow-right', 18) }}</a>
+  </div>
+
+  <div class="bulk-card" aria-labelledby="bulk-title">
+    <span class="card-icon card-icon-dark">{{ icon('building', 26) }}</span>
+    <h2 id="bulk-title">{{ t('home.bulk_title') }}</h2>
+    <p>{{ t('home.bulk_text') }}</p>
+    <ul class="check-list check-list-light">
+      <li>{{ icon('check', 18) }} {{ t('home.bulk_point1') }}</li>
+      <li>{{ icon('check', 18) }} {{ t('home.bulk_point2') }}</li>
+      <li>{{ icon('check', 18) }} {{ t('home.bulk_point3') }}</li>
+    </ul>
+    <a class="btn btn-accent btn-lg" href="/bulk">{{ t('home.bulk_quote') }} {{ icon('arrow-right', 20) }}</a>
+  </div>
+</section>
+
+{# ---------- FAQ (no JavaScript needed: <details>) ---------- #}
+<section class="container section narrow-center" aria-labelledby="faq-title">
+  <div class="section-head section-head-center">
+    <div>
+      <p class="eyebrow">{{ t('home.faq_eyebrow') }}</p>
+      <h2 id="faq-title">{{ t('home.faq_title') }}</h2>
+    </div>
+  </div>
+  <div class="faq">
+    {% for n in range(1, 6) %}
+    <details>
+      <summary>{{ t('faq.q' ~ n) }} {{ icon('chevron-down', 20) }}</summary>
+      <p>{{ t('faq.a' ~ n) }}</p>
+    </details>
+    {% endfor %}
   </div>
 </section>
 {% endblock %}

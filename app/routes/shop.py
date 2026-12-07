@@ -1,0 +1,313 @@
+"""Cart, checkout, order confirmation, order status, reorder, starter kits, bulk inquiry."""
+
+import re
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from app import cart, kits, orders, site_settings
+from app.db import get_conn
+from app.i18n import translate
+from app.routes.helpers import checked_form, flash, redirect, wants_json
+from app.security import (clean_text, normalize_phone, parse_int, rate_limited, safe_next)
+from app.templating import templates
+
+router = APIRouter()
+
+CODE_PATTERN = re.compile(r"^SP-[A-Z0-9]{6}$")
+MY_ORDERS_LIMIT = 10
+
+
+def _remember_order(request: Request, code: str) -> None:
+    """Orders this browser placed or looked up (allows slip, reorder)."""
+    codes = [c for c in request.session.get("my_orders", []) if c != code]
+    request.session["my_orders"] = (codes + [code])[-MY_ORDERS_LIMIT:]
+
+
+def _is_my_order(request: Request, code: str) -> bool:
+    return code in request.session.get("my_orders", [])
+
+
+# ---------- Cart ----------
+
+@router.get("/cart")
+def cart_page(request: Request):
+    with get_conn() as conn:
+        summary = cart.build(conn, cart.get_raw(request))
+        areas = site_settings.delivery_areas(conn)
+    return templates.TemplateResponse(request, "cart.html", {"cart": summary, "areas": areas})
+
+
+@router.post("/cart/add")
+async def cart_add(request: Request):
+    form = await checked_form(request)
+    product_id = parse_int(form.get("product_id"), default=0, low=1)
+    qty = parse_int(form.get("qty"), default=1, low=1, high=cart.MAX_QTY)
+    with get_conn() as conn:
+        ok, message_key = cart.add(conn, request, product_id, qty)
+    text = translate(message_key)
+    if wants_json(request):
+        return JSONResponse({"ok": ok, "message": text, "count": cart.count_items(request)},
+                            status_code=200 if ok else 400)
+    flash(request, message_key, "success" if ok else "error")
+    return redirect(safe_next(str(form.get("next", "")), "/cart"))
+
+
+@router.post("/cart/update")
+async def cart_update(request: Request):
+    form = await checked_form(request)
+    product_id = parse_int(form.get("product_id"), default=0, low=1)
+    # "qty" comes from the - / + buttons; "qty_typed" from the number box.
+    qty_value = form.get("qty") if form.get("qty") is not None else form.get("qty_typed")
+    qty = parse_int(qty_value, default=-1, low=0, high=cart.MAX_QTY)
+    if form.get("action") == "remove":
+        qty = 0
+    if product_id and qty >= 0:
+        cart.set_qty(request, product_id, qty)
+        if qty == 0:
+            flash(request, "cart.msg_removed")
+    return redirect("/cart")
+
+
+@router.post("/kits/{kit_id}/add")
+async def kit_add(request: Request, kit_id: int):
+    await checked_form(request)
+    with get_conn() as conn:
+        kit = kits.get_kit(conn, kit_id)
+        if not kit or not kit["is_visible"]:
+            raise HTTPException(status_code=404)
+        added = skipped = 0
+        for item in kits.kit_items(conn, kit_id):
+            ok, _ = cart.add(conn, request, item["id"], item["kit_qty"]) if item["buyable"] else (False, "")
+            added, skipped = (added + 1, skipped) if ok else (added, skipped + 1)
+    flash(request, "kits.msg_added", count=added)
+    if skipped:
+        flash(request, "kits.msg_skipped", "error", count=skipped)
+    return redirect("/cart")
+
+
+# ---------- Checkout ----------
+
+def _checkout_page(request: Request, conn, values: dict, errors: dict, status: int = 200):
+    raw = cart.get_raw(request)
+    area_id = parse_int(values.get("area"), default=0, low=1) or None
+    summary = cart.build(conn, raw, area_id)
+    return templates.TemplateResponse(
+        request, "checkout.html",
+        {"cart": summary, "areas": site_settings.delivery_areas(conn), "values": values, "errors": errors},
+        status_code=status,
+    )
+
+
+@router.get("/checkout")
+def checkout_page(request: Request):
+    if not cart.get_raw(request):
+        return redirect("/cart")
+    with get_conn() as conn:
+        return _checkout_page(request, conn, {}, {})
+
+
+def validate_customer(form, areas: list[dict]) -> tuple[dict, dict]:
+    """Check the checkout form. Returns (clean values, errors by field)."""
+    values = {
+        "name": clean_text(form.get("name"), 80),
+        "phone_raw": clean_text(form.get("phone"), 20),
+        "address": clean_text(form.get("address"), 300),
+        "landmark": clean_text(form.get("landmark"), 150),
+        "note": clean_text(form.get("note"), 500),
+        "area": clean_text(form.get("area"), 10),
+    }
+    errors = {}
+    if len(values["name"]) < 2:
+        errors["name"] = "checkout.err_name"
+    phone = normalize_phone(values["phone_raw"])
+    if not phone:
+        errors["phone"] = "checkout.err_phone"
+    values["phone"] = phone or ""
+    if len(values["address"]) < 5:
+        errors["address"] = "checkout.err_address"
+    area_id = parse_int(values["area"], default=0, low=1)
+    area = next((a for a in areas if a["id"] == area_id), None)
+    if not area:
+        errors["area"] = "checkout.err_area"
+    return {**values, "area_row": area}, errors
+
+
+@router.post("/checkout")
+async def checkout_submit(request: Request):
+    form = await checked_form(request)
+
+    # Honeypot: real people never see or fill the "website" field; bots do.
+    if form.get("website"):
+        return redirect("/")
+    if rate_limited(request, "checkout"):
+        raise HTTPException(status_code=429)
+
+    raw = cart.get_raw(request)
+    if not raw:
+        return redirect("/cart")
+
+    with get_conn() as conn:
+        areas = site_settings.delivery_areas(conn)
+        values, errors = validate_customer(form, areas)
+        shop = site_settings.get_all(conn)
+        summary = cart.build(conn, raw, values["area_row"]["id"] if values["area_row"] else None)
+        if summary["problems"] or summary["has_line_problems"]:
+            errors["cart"] = "checkout.err_cart"
+        elif summary["below_minimum"]:
+            errors["cart"] = "checkout.err_minimum"
+        if errors:
+            return _checkout_page(request, conn, values, errors, status=400)
+
+        try:
+            # NOTE: only the cart quantities and customer details are passed in.
+            # Prices, totals and the delivery fee are calculated inside place().
+            code = orders.place(conn, values, raw, values["area_row"],
+                                shop["min_order"], shop["free_delivery_over"])
+        except orders.OrderError:
+            errors["cart"] = "checkout.err_cart"
+            return _checkout_page(request, conn, values, errors, status=400)
+
+    cart.save_raw(request, {})
+    _remember_order(request, code)
+    return redirect(f"/order/{code}/thanks")
+
+
+# ---------- After the order ----------
+
+def _my_order_or_404(request: Request, conn, code: str) -> tuple[dict, list[dict]]:
+    """Only the browser that placed (or looked up) an order can see its pages."""
+    if not CODE_PATTERN.match(code) or not _is_my_order(request, code):
+        raise HTTPException(status_code=404)
+    order = orders.get_by_code(conn, code)
+    if not order:
+        raise HTTPException(status_code=404)
+    return order, orders.items(conn, order["id"])
+
+
+def order_whatsapp_text(order: dict, items: list[dict]) -> str:
+    """Prefilled WhatsApp message with the order summary (the customer sends it)."""
+    lines = "\n".join(f"- {i['product_name']} x {i['quantity']} = Rs {i['line_total']:,}" for i in items)
+    return translate("thanks.wa_message", code=order["code"], name=order["customer_name"],
+                     items=lines, total=f"Rs {order['total']:,}", area=order["delivery_area_name"])
+
+
+@router.get("/order/{code}/thanks")
+def order_thanks(request: Request, code: str):
+    with get_conn() as conn:
+        order, items = _my_order_or_404(request, conn, code)
+    return templates.TemplateResponse(request, "order_thanks.html", {
+        "order": order, "items": items, "wa_text": order_whatsapp_text(order, items)})
+
+
+@router.get("/order/{code}/slip")
+def order_slip(request: Request, code: str):
+    with get_conn() as conn:
+        order, items = _my_order_or_404(request, conn, code)
+    return templates.TemplateResponse(request, "order_slip.html", {"order": order, "items": items})
+
+
+@router.get("/order-status")
+def status_form(request: Request):
+    return templates.TemplateResponse(request, "order_status.html", {"order": None, "values": {}, "error": None})
+
+
+@router.post("/order-status")
+async def status_lookup(request: Request):
+    form = await checked_form(request)
+    if form.get("website"):
+        return redirect("/")
+    if rate_limited(request, "status"):
+        raise HTTPException(status_code=429)
+    code = clean_text(form.get("code"), 20).upper().replace(" ", "")
+    if code and not code.startswith("SP-") and len(code) == 6:
+        code = "SP-" + code
+    phone = normalize_phone(clean_text(form.get("phone"), 20))
+    values = {"code": code, "phone": clean_text(form.get("phone"), 20)}
+
+    order = items = None
+    # BOTH code and phone must match. Never look up by phone alone.
+    if CODE_PATTERN.match(code) and phone:
+        with get_conn() as conn:
+            order = orders.lookup(conn, code, phone)
+            if order:
+                items = orders.items(conn, order["id"])
+    if not order:
+        return templates.TemplateResponse(
+            request, "order_status.html",
+            {"order": None, "values": values, "error": "status.not_found"}, status_code=404,
+        )
+    _remember_order(request, code)
+    return templates.TemplateResponse(
+        request, "order_status.html",
+        {"order": order, "items": items, "values": values, "error": None, "timeline": orders.TIMELINE},
+    )
+
+
+@router.post("/order/{code}/reorder")
+async def reorder(request: Request, code: str):
+    """Put the items of an old order back in the cart, at TODAY's prices."""
+    await checked_form(request)
+    with get_conn() as conn:
+        order, items = _my_order_or_404(request, conn, code)
+        added = skipped = 0
+        for item in items:
+            ok = False
+            if item["product_id"]:
+                ok, _ = cart.add(conn, request, item["product_id"], item["quantity"])
+            added, skipped = (added + 1, skipped) if ok else (added, skipped + 1)
+    flash(request, "reorder.msg_added", count=added)
+    if skipped:
+        flash(request, "reorder.msg_skipped", "error", count=skipped)
+    return redirect("/cart")
+
+
+# ---------- Hotel and bulk inquiry ----------
+
+PREFERRED_TIMES = ("any", "morning", "afternoon", "evening")
+
+
+@router.get("/bulk")
+def bulk_form(request: Request):
+    return templates.TemplateResponse(request, "bulk.html", {"values": {}, "errors": {}, "times": PREFERRED_TIMES})
+
+
+@router.post("/bulk")
+async def bulk_submit(request: Request):
+    form = await checked_form(request)
+    if form.get("website"):
+        return redirect("/")
+    if rate_limited(request, "inquiry"):
+        raise HTTPException(status_code=429)
+
+    values = {
+        "name": clean_text(form.get("name"), 80),
+        "business_name": clean_text(form.get("business_name"), 120),
+        "phone_raw": clean_text(form.get("phone"), 20),
+        "needs": clean_text(form.get("needs"), 1000),
+        "rough_quantity": clean_text(form.get("rough_quantity"), 200),
+        "preferred_time": str(form.get("preferred_time", "any")),
+    }
+    errors = {}
+    if len(values["name"]) < 2:
+        errors["name"] = "checkout.err_name"
+    phone = normalize_phone(values["phone_raw"])
+    if not phone:
+        errors["phone"] = "checkout.err_phone"
+    if len(values["needs"]) < 3:
+        errors["needs"] = "bulk.err_needs"
+    if values["preferred_time"] not in PREFERRED_TIMES:
+        values["preferred_time"] = "any"
+    if errors:
+        return templates.TemplateResponse(
+            request, "bulk.html", {"values": values, "errors": errors, "times": PREFERRED_TIMES},
+            status_code=400,
+        )
+    with get_conn() as conn:
+        conn.execute(
+            """INSERT INTO inquiries (name, business_name, phone, needs, rough_quantity, preferred_time)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            (values["name"], values["business_name"], phone, values["needs"],
+             values["rough_quantity"], values["preferred_time"]),
+        )
+    return templates.TemplateResponse(request, "bulk_thanks.html", {"name": values["name"]})

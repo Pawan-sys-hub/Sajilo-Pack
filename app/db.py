@@ -27,6 +27,7 @@ def open_pool() -> None:
             kwargs={**settings.db_kwargs(), "row_factory": dict_row},
             min_size=1,
             max_size=10,
+            timeout=5,  # seconds to wait for a connection before giving up
             open=False,
         )
         # wait=False: the site can still start (and show static pages)

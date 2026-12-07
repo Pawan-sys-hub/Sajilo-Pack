@@ -1,0 +1,42 @@
+{% from "partials/icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Admin{% endblock %} | Sajilo Pack admin</title>
+  <link rel="icon" href="{{ LOGO_URL }}" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/main.css">
+  <script src="/static/js/main.js" defer></script>
+</head>
+<body class="admin-body">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  {% set nav = [
+    ('/admin', 'grid', 'Dashboard'), ('/admin/orders', 'list', 'Orders'), ('/admin/inquiries', 'inbox', 'Bulk inquiries'),
+    ('/admin/products', 'tag', 'Products'), ('/admin/kits', 'box', 'Starter kits'), ('/admin/analytics', 'chart', 'Analytics'),
+    ('/admin/settings', 'settings', 'Settings'), ('/admin/password', 'lock', 'Password') ] %}
+  <div class="admin-shell">
+    <aside class="admin-sidebar">
+      <a class="brand brand-light" href="/admin"><img src="{{ LOGO_URL }}" alt="" width="36" height="36"><span class="brand-name">Admin</span></a>
+      <details class="admin-menu" open>
+        <summary class="admin-menu-toggle">{{ icon('menu', 20) }} Menu</summary>
+        <nav aria-label="Admin">
+          {% for href, ic, label in nav %}
+          <a href="{{ href }}" {% if current_path == href or (href != '/admin' and current_path.startswith(href)) %}aria-current="page"{% endif %}>{{ icon(ic, 20) }} {{ label }}</a>
+          {% endfor %}
+          <a href="/" target="_blank">{{ icon('eye', 20) }} View shop</a>
+          <form method="post" action="/admin/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit">{{ icon('logout', 20) }} Log out ({{ admin.username }})</button>
+          </form>
+        </nav>
+      </details>
+    </aside>
+    <main id="main" class="admin-main" tabindex="-1">
+      {% include "partials/flash.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

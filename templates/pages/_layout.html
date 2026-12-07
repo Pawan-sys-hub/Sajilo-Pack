@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{# Shared layout for About, Delivery, Privacy, Terms and Contact.
+   Text in <mark class="todo"> is a placeholder the shop must confirm before going live. #}
+{% block content %}
+<div class="page-head">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="{{ t('product.breadcrumb') }}"><a href="/">{{ t('nav.home') }}</a> {{ icon('chevron-right', 14) }} <span>{{ t('footer.' ~ page) }}</span></nav>
+    <h1>{{ t('footer.' ~ page) }}</h1>
+  </div>
+</div>
+<div class="container info-layout">
+  <nav class="info-nav" aria-label="{{ t('footer.help') }}">
+    {% for name in ('about', 'delivery', 'privacy', 'terms', 'contact') %}
+    <a href="/{{ name }}" {% if page == name %}aria-current="page"{% endif %}>{{ t('footer.' ~ name) }}</a>
+    {% endfor %}
+  </nav>
+  <article class="prose">
+    {% block page_body %}{% endblock %}
+  </article>
+</div>
+{% endblock %}

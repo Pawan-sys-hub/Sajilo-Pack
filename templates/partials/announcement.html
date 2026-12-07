@@ -1,0 +1,14 @@
+{% from "partials/icons.html" import icon %}
+{# Thin bar above the header with the key promises. #}
+<div class="announce">
+  <div class="container announce-row">
+    <p class="announce-item">{{ icon('truck', 16) }}
+      {% if shop.free_delivery_over %}{{ t('announce.free_over', amount=shop.free_delivery_over | rupees) }}{% else %}{{ t('announce.delivery') }}{% endif %}
+    </p>
+    <p class="announce-item announce-wide">{{ icon('cash', 16) }} {{ t('announce.cod') }}</p>
+    <p class="announce-item announce-wide">{{ icon('receipt', 16) }} {{ t('announce.pan') }}</p>
+    {% if shop.shop_phone and not shop.shop_phone.startswith('[') %}
+    <a class="announce-item announce-phone" href="tel:{{ shop.shop_phone | replace(' ', '') }}">{{ icon('phone', 16) }} {{ shop.shop_phone }}</a>
+    {% endif %}
+  </div>
+</div>

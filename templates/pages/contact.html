@@ -1,0 +1,15 @@
+{% extends "pages/_layout.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}{{ t('footer.contact') }} | {{ t('site.name') }}{% endblock %}
+{% block page_body %}
+<p class="lead">{{ t('pages.contact_intro') }}</p>
+<div class="contact-grid">
+  <a class="contact-card" href="tel:{{ shop.shop_phone | replace(' ', '') }}">{{ icon('phone', 26) }}<span><strong>{{ t('footer.phone') }}</strong>{{ shop.shop_phone }}</span></a>
+  {% if shop.whatsapp_number %}<a class="contact-card" href="https://wa.me/{{ shop.whatsapp_number }}" rel="noopener" target="_blank">{{ icon('chat', 26) }}<span><strong>WhatsApp</strong>+{{ shop.whatsapp_number }}</span></a>{% endif %}
+  {% if shop.shop_email %}<a class="contact-card" href="mailto:{{ shop.shop_email }}">{{ icon('inbox', 26) }}<span><strong>Email</strong>{{ shop.shop_email }}</span></a>{% endif %}
+  <div class="contact-card">{{ icon('map', 26) }}<span><strong>{{ t('pages.address') }}</strong>{{ shop.shop_address }}</span></div>
+</div>
+{% if shop.google_maps_url %}<p><a class="btn btn-primary" href="{{ shop.google_maps_url }}" rel="noopener" target="_blank">{{ icon('map', 20) }} {{ t('footer.maps') }}</a></p>{% endif %}
+<h2>{{ t('pages.hours') }}</h2>
+<p><mark class="todo">{{ t('pages.hours_todo') }}</mark></p>
+{% endblock %}

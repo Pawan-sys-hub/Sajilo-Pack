@@ -1,9 +1,22 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
 {% block title %}{{ t('error.404_title') }} | {{ t('site.name') }}{% endblock %}
 {% block content %}
-<section class="container section narrow">
-  <h1>{{ t('error.404_title') }}</h1>
-  <p>{{ t('error.404_text') }}</p>
-  <a class="btn btn-primary" href="/">{{ t('error.back_home') }}</a>
+<section class="container section narrow-center">
+  <div class="empty-state">
+    <p class="big-code">404</p>
+    <h1>{{ t('error.404_title') }}</h1>
+    <p>{{ t('error.404_text') }}</p>
+    <form class="search search-inline" action="/products" method="get" role="search">
+      <label class="visually-hidden" for="nf-search">{{ t('search.label') }}</label>
+      <span class="search-icon">{{ icon('search', 20) }}</span>
+      <input id="nf-search" name="q" type="search" maxlength="80" placeholder="{{ t('search.placeholder') }}">
+      <button type="submit" class="search-btn">{{ t('search.button') }}</button>
+    </form>
+    <div class="button-row button-row-center">
+      <a class="btn btn-primary" href="/">{{ t('error.back_home') }}</a>
+      <a class="btn btn-ghost" href="/products">{{ t('nav.all_products') }}</a>
+    </div>
+  </div>
 </section>
 {% endblock %}

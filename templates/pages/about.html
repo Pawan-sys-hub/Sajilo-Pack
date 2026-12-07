@@ -1,0 +1,19 @@
+{% extends "pages/_layout.html" %}
+{% block title %}{{ t('footer.about') }} | {{ t('site.name') }}{% endblock %}
+{% block page_body %}
+{% if lang == 'ne' %}
+<p class="lead">साजिलो प्याक काठमाडौंको एउटा पारिवारिक पसलको अनलाइन पसल हो। हामी १८ वर्षभन्दा बढी समयदेखि ग्राहकहरूलाई सेवा दिइरहेका छौं।</p>
+<h2>हामी के बेच्छौं</h2>
+<p>प्याकेजिङ सामान, होटल र भान्साका प्लास्टिक सामान, र घरायसी प्लास्टिक सामान।</p>
+<h2>किन अनलाइन?</h2>
+<p>पहिले ग्राहकहरू पसलमै आएर थोकमा किन्थे। अब तपाईं घरबाटै खुद्रा अर्डर गर्न सक्नुहुन्छ। हामी काठमाडौं उपत्यकाभित्र घरमै पुर्‍याउँछौं, तपाईं सामान पाएपछि नगद तिर्नुहुन्छ, र हरेक अर्डरमा प्यान बिल दिइन्छ।</p>
+<p><mark class="todo">[पसलले थप्ने: पसलको छोटो कथा, स्थापना वर्ष, सञ्चालकको नाम]</mark></p>
+{% else %}
+<p class="lead">Sajilo Pack is the online shop of a family-run plastic and packaging shop in Kathmandu that has served customers for more than 18 years.</p>
+<h2>What we sell</h2>
+<p>Packaging items, hotel and kitchen plastics, and household plastics.</p>
+<h2>Why online?</h2>
+<p>For years our customers came to the shop to buy wholesale. Now you can also order retail quantities from home. We deliver inside the Kathmandu valley, you pay in cash when the goods arrive, and every order comes with a PAN bill.</p>
+<p><mark class="todo">[Shop to add: short story of the shop, year it opened, owner's name]</mark></p>
+{% endif %}
+{% endblock %}

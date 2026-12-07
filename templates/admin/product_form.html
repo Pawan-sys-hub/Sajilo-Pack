@@ -1,0 +1,63 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ 'Edit product' if product else 'New product' }}{% endblock %}
+{% macro err(name) %}{% if errors[name] %}<p class="field-error">{{ icon('alert', 14) }} {{ errors[name] }}</p>{% endif %}{% endmacro %}
+{% block content %}
+<div class="admin-head">
+  <h1>{{ 'Edit: ' ~ product.name_en if product else 'New product' }}</h1>
+  {% if product and product.is_visible %}<a class="btn btn-ghost" href="/products/{{ product.slug }}" target="_blank">{{ icon('eye', 18) }} View in shop</a>{% endif %}
+</div>
+{% if errors %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} Please fix the marked fields.</p>{% endif %}
+<form method="post" enctype="multipart/form-data" action="{{ '/admin/products/' ~ product.id if product else '/admin/products/new' }}" class="admin-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="admin-form-grid">
+    <section class="admin-card">
+      <h2>Basic details</h2>
+      <div class="field"><label for="name_en">Name (English) *</label><input id="name_en" name="name_en" maxlength="120" required value="{{ values.name_en or '' }}">{{ err('name_en') }}</div>
+      <div class="field"><label for="name_ne">Name (Nepali)</label><input id="name_ne" name="name_ne" maxlength="120" lang="ne" value="{{ values.name_ne or '' }}"></div>
+      <div class="field"><label for="slug">Web address (slug)</label><input id="slug" name="slug" maxlength="80" value="{{ values.slug or '' }}" aria-describedby="slug-hint"><p class="hint" id="slug-hint">Leave empty to make one from the name. Letters, numbers and dashes.</p></div>
+      <div class="field"><label for="category_id">Category *</label>
+        <select id="category_id" name="category_id">{% for c in categories %}<option value="{{ c.id }}" {% if values.category_id == c.id %}selected{% endif %}>{{ c.name_en }}</option>{% endfor %}</select>{{ err('category_id') }}</div>
+      <fieldset class="field"><legend>Use (for filters)</legend>
+        <div class="chip-radios">{% for u in uses %}<label class="chip-radio"><input type="checkbox" name="uses" value="{{ u }}" {% if u in (values.uses or []) %}checked{% endif %}><span>{{ t('use.' ~ u) }}</span></label>{% endfor %}</div></fieldset>
+      <div class="field-row">
+        <div class="field"><label for="size">Size</label><input id="size" name="size" maxlength="80" value="{{ values.size or '' }}"></div>
+        <div class="field"><label for="material">Material</label><input id="material" name="material" maxlength="80" value="{{ values.material or '' }}"></div>
+      </div>
+      <div class="field"><label for="description_en">Description (English)</label><textarea id="description_en" name="description_en" rows="4" maxlength="2000">{{ values.description_en or '' }}</textarea></div>
+      <div class="field"><label for="description_ne">Description (Nepali)</label><textarea id="description_ne" name="description_ne" rows="4" maxlength="2000" lang="ne">{{ values.description_ne or '' }}</textarea></div>
+    </section>
+    <div>
+      <section class="admin-card">
+        <h2>Price and stock</h2>
+        <div class="field-row">
+          <div class="field"><label for="price">Price (Rs, whole rupees) *</label><input id="price" name="price" type="number" min="0" step="1" inputmode="numeric" required value="{{ values.price if values.price is not none and values.price >= 0 else '' }}">{{ err('price') }}</div>
+          <div class="field"><label for="unit">Unit *</label><input id="unit" name="unit" maxlength="40" value="{{ values.unit or 'piece' }}" placeholder="piece, pack, roll, kg"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="stock_qty">Stock *</label><input id="stock_qty" name="stock_qty" type="number" min="0" step="1" inputmode="numeric" value="{{ values.stock_qty if values.stock_qty is not none and values.stock_qty >= 0 else '' }}">{{ err('stock_qty') }}</div>
+          <div class="field"><label for="low_stock_threshold">Low-stock alert at</label><input id="low_stock_threshold" name="low_stock_threshold" type="number" min="0" step="1" value="{{ values.low_stock_threshold if values.low_stock_threshold is not none and values.low_stock_threshold >= 0 else 5 }}">{{ err('low_stock_threshold') }}</div>
+        </div>
+        <div class="field"><label for="min_qty">Minimum order quantity *</label><input id="min_qty" name="min_qty" type="number" min="1" step="1" value="{{ values.min_qty if values.min_qty is not none and values.min_qty >= 1 else 1 }}">{{ err('min_qty') }}</div>
+        {% if product %}<p class="muted small">Price last changed: {{ product.price_updated_at | nepal_date }}</p>{% endif %}
+      </section>
+      <section class="admin-card">
+        <h2>Photo</h2>
+        {% if product and product.image_path %}
+          <img class="admin-photo" src="{{ product_image(product) }}" alt="Current photo" width="200" height="200">
+          <label class="check"><input type="checkbox" name="remove_photo"> Remove this photo</label>
+        {% endif %}
+        <div class="field"><label for="photo">{{ 'Replace photo' if product and product.image_path else 'Upload photo' }}</label>
+          <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
+          <p class="hint" id="photo-hint">JPG, PNG or WebP, up to 5 MB. It is checked, resized and cleaned automatically.</p>{{ err('photo') }}</div>
+      </section>
+      <section class="admin-card">
+        <h2>Visibility</h2>
+        <label class="check"><input type="checkbox" name="is_visible" {% if values.is_visible %}checked{% endif %}> Show in the shop</label>
+        <label class="check"><input type="checkbox" name="bulk_only" {% if values.bulk_only %}checked{% endif %}> Bulk only (customers ask for a quotation)</label>
+        <label class="check"><input type="checkbox" name="is_sample" {% if values.is_sample %}checked{% endif %}> This is sample data (shows a "Sample" badge)</label>
+      </section>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('check', 20) }} Save product</button>
+    </div>
+  </div>
+</form>
+{% endblock %}

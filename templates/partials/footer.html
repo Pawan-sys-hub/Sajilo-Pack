@@ -1,16 +1,26 @@
 {% from "partials/icons.html" import icon %}
 <footer class="site-footer">
   <div class="container footer-grid">
-    {# Legal shop details: required on every page. Values come from .env. #}
-    <section aria-labelledby="footer-shop">
-      <h2 id="footer-shop" class="footer-title">{{ t('footer.shop_info') }}</h2>
-      <p class="footer-legal">
-        <strong>{{ shop.legal_name }}</strong><br>
-        {{ t('footer.pan') }}: {{ shop.pan }}<br>
-        {{ shop.address }}<br>
-        {{ t('footer.phone') }}: <a href="tel:{{ shop.phone | replace(' ', '') }}">{{ shop.phone }}</a>
-        {% if shop.email %}<br><a href="mailto:{{ shop.email }}">{{ shop.email }}</a>{% endif %}
-      </p>
+    <section class="footer-brand">
+      <a class="brand brand-light" href="/">
+        <img src="{{ LOGO_URL }}" alt="" width="44" height="44">
+        <span class="brand-name">{{ t('site.name') }}</span>
+      </a>
+      <p>{{ t('footer.about_text') }}</p>
+      <ul class="footer-badges">
+        <li>{{ icon('cash', 18) }} {{ t('home.trust_cod') }}</li>
+        <li>{{ icon('receipt', 18) }} {{ t('home.trust_pan') }}</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="footer-shop-links">
+      <h2 id="footer-shop-links" class="footer-title">{{ t('footer.shop') }}</h2>
+      <ul class="footer-links">
+        <li><a href="/products">{{ t('nav.all_products') }}</a></li>
+        <li><a href="/kits">{{ t('nav.kits') }}</a></li>
+        <li><a href="/bulk">{{ t('nav.bulk') }}</a></li>
+        <li><a href="/order-status">{{ t('nav.track') }}</a></li>
+      </ul>
     </section>
 
     <section aria-labelledby="footer-help">
@@ -24,27 +34,26 @@
       </ul>
     </section>
 
-    {% if shop.whatsapp or shop.maps_url or shop.business_url or shop.facebook_url %}
-    <section aria-labelledby="footer-follow">
-      <h2 id="footer-follow" class="footer-title">{{ t('footer.follow') }}</h2>
-      <ul class="footer-links">
-        {% if shop.whatsapp %}
-        <li><a href="https://wa.me/{{ shop.whatsapp }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} {{ t('footer.whatsapp') }}</a></li>
-        {% endif %}
-        {% if shop.maps_url %}
-        <li><a href="{{ shop.maps_url }}" rel="noopener" target="_blank">{{ icon('map', 18) }} {{ t('footer.maps') }}</a></li>
-        {% endif %}
-        {% if shop.business_url %}
-        <li><a href="{{ shop.business_url }}" rel="noopener" target="_blank">{{ t('footer.google_business') }}</a></li>
-        {% endif %}
-        {% if shop.facebook_url %}
-        <li><a href="{{ shop.facebook_url }}" rel="noopener" target="_blank">{{ t('footer.facebook') }}</a></li>
-        {% endif %}
+    {# Legal shop details: required on every page. Edited in Admin > Settings. #}
+    <section aria-labelledby="footer-shop">
+      <h2 id="footer-shop" class="footer-title">{{ t('footer.shop_info') }}</h2>
+      <address class="footer-legal">
+        <strong>{{ shop.shop_legal_name }}</strong><br>
+        {{ t('footer.pan') }}: {{ shop.shop_pan }}<br>
+        {{ shop.shop_address }}<br>
+        {{ t('footer.phone') }}: <a href="tel:{{ shop.shop_phone | replace(' ', '') }}">{{ shop.shop_phone }}</a>
+        {% if shop.shop_email %}<br><a href="mailto:{{ shop.shop_email }}">{{ shop.shop_email }}</a>{% endif %}
+      </address>
+      <ul class="footer-links footer-social">
+        {% if shop.whatsapp_number %}<li><a href="https://wa.me/{{ shop.whatsapp_number }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} {{ t('footer.whatsapp') }}</a></li>{% endif %}
+        {% if shop.google_maps_url %}<li><a href="{{ shop.google_maps_url }}" rel="noopener" target="_blank">{{ icon('map', 18) }} {{ t('footer.maps') }}</a></li>{% endif %}
+        {% if shop.google_business_url %}<li><a href="{{ shop.google_business_url }}" rel="noopener" target="_blank">{{ icon('star', 18) }} {{ t('footer.google_business') }}</a></li>{% endif %}
+        {% if shop.facebook_url %}<li><a href="{{ shop.facebook_url }}" rel="noopener" target="_blank">{{ icon('facebook', 18) }} {{ t('footer.facebook') }}</a></li>{% endif %}
       </ul>
     </section>
-    {% endif %}
   </div>
   <div class="container footer-bottom">
     <p>{{ t('footer.note') }}</p>
+    <a class="lang-switch lang-switch-footer" href="{{ other_lang_link(current_path) }}">{{ icon('globe', 18) }} {{ t('lang.other') }}</a>
   </div>
 </footer>

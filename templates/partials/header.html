@@ -2,29 +2,49 @@
 <header class="site-header">
   <div class="container header-row">
     <a class="brand" href="/" aria-label="{{ t('a11y.home') }}">
-      <img src="{{ LOGO_URL }}" alt="" width="40" height="40">
-      <span class="brand-name">{{ t('site.name') }}</span>
+      <img src="{{ LOGO_URL }}" alt="" width="44" height="44">
+      <span class="brand-text">
+        <span class="brand-name">{{ t('site.name') }}</span>
+        <span class="brand-tag">{{ t('brand.tag') }}</span>
+      </span>
     </a>
 
     {# The products page has its own search (it keeps the filters), so skip this one there. #}
     {% if not hide_header_search %}
-    <form class="search" action="/products" method="get" role="search">
+    <form class="search header-search" action="/products" method="get" role="search">
       <label class="visually-hidden" for="site-search">{{ t('search.label') }}</label>
+      <span class="search-icon">{{ icon('search', 20) }}</span>
       <input id="site-search" name="q" type="search" maxlength="80"
-             placeholder="{{ t('search.placeholder') }}" autocomplete="off">
-      <button type="submit" class="search-btn">
-        {{ icon('search', 20) }}<span class="visually-hidden">{{ t('search.button') }}</span>
-      </button>
+             placeholder="{{ t('search.placeholder') }}" autocomplete="off" enterkeyhint="search">
+      <button type="submit" class="search-btn">{{ t('search.button') }}</button>
     </form>
     {% endif %}
 
-    {# Wide-screen navigation. Phones use the bottom bar instead. #}
-    <nav class="top-nav" aria-label="{{ t('a11y.main_nav') }}">
-      <a href="/products">{{ t('nav.products') }}</a>
-      <a href="/kits">{{ t('nav.kits') }}</a>
-      <a href="/bulk">{{ t('nav.bulk') }}</a>
-      <a href="/order-status">{{ t('nav.track') }}</a>
-      <a class="nav-cart" href="/cart">{{ icon('cart', 20) }}<span>{{ t('nav.cart') }}</span></a>
-    </nav>
+    <div class="header-actions">
+      <a class="lang-switch" href="{{ other_lang_link(current_path) }}" lang="{{ 'en' if lang == 'ne' else 'ne' }}"
+         hreflang="{{ 'en' if lang == 'ne' else 'ne' }}">
+        {{ icon('globe', 18) }}<span>{{ t('lang.other') }}</span>
+      </a>
+      <a class="cart-button" href="/cart">
+        {{ icon('cart', 22) }}
+        <span class="cart-label">{{ t('nav.cart') }}</span>
+        <span class="cart-count" data-cart-count {% if not cart_count %}hidden{% endif %}>{{ cart_count }}</span>
+        <span class="visually-hidden">({{ t('cart.items_count', count=cart_count) }})</span>
+      </a>
+    </div>
   </div>
+
+  {# Wide screens: main navigation row. Phones use the bottom bar. #}
+  <nav class="main-nav" aria-label="{{ t('a11y.main_nav') }}">
+    <div class="container main-nav-row">
+      <a href="/products" {% if current_path.startswith('/products') %}aria-current="page"{% endif %}>{{ icon('grid', 18) }} {{ t('nav.all_products') }}</a>
+      {% for c in nav_categories[:4] %}
+      <a href="/products?category={{ c.slug }}">{{ loc(c, 'name') }}</a>
+      {% endfor %}
+      <a href="/kits" {% if current_path.startswith('/kits') %}aria-current="page"{% endif %}>{{ icon('box', 18) }} {{ t('nav.kits') }}</a>
+      <span class="main-nav-spacer"></span>
+      <a href="/bulk" class="nav-highlight" {% if current_path.startswith('/bulk') %}aria-current="page"{% endif %}>{{ icon('building', 18) }} {{ t('nav.bulk') }}</a>
+      <a href="/order-status" {% if current_path.startswith('/order-status') %}aria-current="page"{% endif %}>{{ icon('truck', 18) }} {{ t('nav.track') }}</a>
+    </div>
+  </nav>
 </header>

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+
+{% block title %}{{ t('bulk.title') }} | {{ t('site.name') }}{% endblock %}
+{% block description %}{{ t('bulk.intro') }}{% endblock %}
+
+{% macro field_error(name) %}{% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ icon('alert', 14) }} {{ t(errors[name]) }}</p>{% endif %}{% endmacro %}
+
+{% block content %}
+<div class="container section-tight">
+  <div class="bulk-layout">
+    <section class="bulk-pitch">
+      <p class="eyebrow">{{ icon('building', 16) }} {{ t('bulk.eyebrow') }}</p>
+      <h1>{{ t('bulk.title') }}</h1>
+      <p class="lead">{{ t('bulk.intro') }}</p>
+      <ul class="feature-list">
+        <li><span class="card-icon">{{ icon('tag', 22) }}</span><span><strong>{{ t('bulk.f1') }}</strong><small>{{ t('bulk.f1_text') }}</small></span></li>
+        <li><span class="card-icon">{{ icon('phone', 22) }}</span><span><strong>{{ t('bulk.f2') }}</strong><small>{{ t('bulk.f2_text') }}</small></span></li>
+        <li><span class="card-icon">{{ icon('truck', 22) }}</span><span><strong>{{ t('bulk.f3') }}</strong><small>{{ t('bulk.f3_text') }}</small></span></li>
+        <li><span class="card-icon">{{ icon('receipt', 22) }}</span><span><strong>{{ t('bulk.f4') }}</strong><small>{{ t('bulk.f4_text') }}</small></span></li>
+      </ul>
+    </section>
+
+    <section class="form-card">
+      <h2>{{ t('bulk.form_title') }}</h2>
+      {% if errors %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} {{ t('checkout.fix_fields') }}</p>{% endif %}
+      <form method="post" action="/bulk" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <div class="field-row">
+          <div class="field">
+            <label for="name">{{ t('checkout.name') }} <span class="req">*</span></label>
+            <input id="name" name="name" type="text" maxlength="80" required autocomplete="name" value="{{ values.name or '' }}" {% if errors.name %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+            {{ field_error('name') }}
+          </div>
+          <div class="field">
+            <label for="business_name">{{ t('bulk.business') }}</label>
+            <input id="business_name" name="business_name" type="text" maxlength="120" autocomplete="organization" value="{{ values.business_name or '' }}">
+          </div>
+        </div>
+        <div class="field">
+          <label for="phone">{{ t('checkout.phone') }} <span class="req">*</span></label>
+          <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="20" required autocomplete="tel" placeholder="98XXXXXXXX" value="{{ values.phone_raw or '' }}" {% if errors.phone %}aria-invalid="true" aria-describedby="phone-error"{% endif %}>
+          {{ field_error('phone') }}
+        </div>
+        <div class="field">
+          <label for="needs">{{ t('bulk.needs') }} <span class="req">*</span></label>
+          <textarea id="needs" name="needs" rows="4" maxlength="1000" required placeholder="{{ t('bulk.needs_ph') }}" {% if errors.needs %}aria-invalid="true" aria-describedby="needs-error"{% endif %}>{{ values.needs or '' }}</textarea>
+          {{ field_error('needs') }}
+        </div>
+        <div class="field">
+          <label for="rough_quantity">{{ t('bulk.quantity') }}</label>
+          <input id="rough_quantity" name="rough_quantity" type="text" maxlength="200" placeholder="{{ t('bulk.quantity_ph') }}" value="{{ values.rough_quantity or '' }}">
+        </div>
+        <fieldset class="field">
+          <legend>{{ t('bulk.time') }}</legend>
+          <div class="chip-radios">
+            {% for time in times %}
+            <label class="chip-radio"><input type="radio" name="preferred_time" value="{{ time }}" {% if (values.preferred_time or 'any') == time %}checked{% endif %}><span>{{ t('bulk.time_' ~ time) }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('phone', 20) }} {{ t('bulk.submit') }}</button>
+        <p class="muted small center">{{ t('bulk.privacy') }} <a href="/privacy">{{ t('footer.privacy') }}</a></p>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

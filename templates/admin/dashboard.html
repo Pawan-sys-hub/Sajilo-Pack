@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+{% if sample_count %}<p class="note note-warn">{{ icon('alert', 18) }} {{ sample_count }} sample products are still in the shop. Replace them with real products before going live (<a href="/admin/products?show=sample">see them</a>).</p>{% endif %}
+<div class="stat-grid">
+  <a class="stat-card stat-teal" href="/admin/orders?status=new"><span>{{ icon('list', 24) }}</span><strong>{{ stats.new_orders }}</strong><small>New orders to confirm</small></a>
+  <a class="stat-card" href="/admin/orders"><span>{{ icon('clock', 24) }}</span><strong>{{ stats.today_orders }}</strong><small>Orders today · {{ stats.today_value | rupees }}</small></a>
+  <a class="stat-card" href="/admin/orders?status=out_for_delivery"><span>{{ icon('truck', 24) }}</span><strong>{{ stats.in_progress }}</strong><small>Confirmed / on the way</small></a>
+  <a class="stat-card stat-amber" href="/admin/inquiries?status=new"><span>{{ icon('inbox', 24) }}</span><strong>{{ stats.pending_inquiries }}</strong><small>Bulk inquiries to call</small></a>
+</div>
+<div class="admin-two">
+  <section class="admin-card">
+    <div class="admin-card-head"><h2>Recent orders</h2><a href="/admin/orders">All orders</a></div>
+    {% if recent %}
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Code</th><th>Customer</th><th class="num">Total</th><th>Status</th></tr></thead>
+      <tbody>{% for o in recent %}<tr><td><a href="/admin/orders/{{ o.id }}">{{ o.code }}</a><br><small class="muted">{{ o.created_at | nepal_date(True) }}</small></td><td>{{ o.customer_name }}</td><td class="num">{{ o.total | rupees }}</td><td><span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="muted">No orders yet.</p>{% endif %}
+  </section>
+  <section class="admin-card">
+    <div class="admin-card-head"><h2>{{ icon('alert', 20) }} Low stock</h2><a href="/admin/products?show=low">All low stock</a></div>
+    {% if low_stock %}
+    <ul class="low-list">{% for p in low_stock %}<li><a href="/admin/products/{{ p.id }}">{{ p.name_en }}</a><span class="badge {{ 'badge-out' if p.stock_qty == 0 else 'badge-low' }}">{{ p.stock_qty }} {{ p.unit }} left</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Everything is above its low-stock level.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

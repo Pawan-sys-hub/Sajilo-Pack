@@ -1,65 +1,121 @@
 {% extends "base.html" %}
 {% set hide_header_search = true %}
 {% from "partials/icons.html" import icon %}
-{% from "partials/product_card.html" import product_card %}
+{% from "partials/product_card.html" import product_card with context %}
 
-{% block title %}{{ t('products.title') }} | {{ t('site.name') }}{% endblock %}
+{% block title %}{% if current_category %}{{ loc(current_category, 'name') }}{% else %}{{ t('products.title') }}{% endif %} | {{ t('site.name') }}{% endblock %}
 
-{% block content %}
-<div class="container section">
-  <h1>{{ t('products.title') }}</h1>
-
-  {# Search on this page keeps the chosen category and use. #}
-  <form class="search search-page" action="/products" method="get" role="search">
-    <label class="visually-hidden" for="page-search">{{ t('search.label') }}</label>
-    <input id="page-search" name="q" type="search" maxlength="80" value="{{ filters.q }}"
-           placeholder="{{ t('search.placeholder') }}">
-    {% if filters.category %}<input type="hidden" name="category" value="{{ filters.category }}">{% endif %}
-    {% if filters.use %}<input type="hidden" name="use" value="{{ filters.use }}">{% endif %}
-    <button type="submit" class="search-btn">{{ icon('search', 20) }}<span class="visually-hidden">{{ t('search.button') }}</span></button>
-  </form>
-
-  <nav class="filters" aria-label="{{ t('products.filter_category') }}">
+{% macro filter_panel() %}
+  <section class="filter-group">
     <h2 class="filter-title">{{ t('products.filter_category') }}</h2>
-    <ul class="chips">
-      <li><a class="chip" href="{{ url_with('/products', filters, category='') }}" {% if not filters.category %}aria-current="true"{% endif %}>{{ t('products.all') }}</a></li>
+    <ul class="filter-links">
+      <li><a href="{{ url_with('/products', filters, category='', page='') }}" {% if not filters.category %}aria-current="true"{% endif %}>{{ t('products.all') }}</a></li>
       {% for c in categories %}
-      <li><a class="chip" href="{{ url_with('/products', filters, category=c.slug) }}" {% if filters.category == c.slug %}aria-current="true"{% endif %}>{{ loc(c, 'name') }}</a></li>
+      <li><a href="{{ url_with('/products', filters, category=c.slug, page='') }}" {% if filters.category == c.slug %}aria-current="true"{% endif %}>
+        <span>{{ loc(c, 'name') }}</span><span class="count">{{ c.product_count }}</span></a></li>
       {% endfor %}
     </ul>
-  </nav>
-
-  <nav class="filters" aria-label="{{ t('products.filter_use') }}">
+  </section>
+  <section class="filter-group">
     <h2 class="filter-title">{{ t('products.filter_use') }}</h2>
     <ul class="chips">
-      <li><a class="chip" href="{{ url_with('/products', filters, use='') }}" {% if not filters.use %}aria-current="true"{% endif %}>{{ t('products.all') }}</a></li>
       {% for u in uses %}
-      <li><a class="chip" href="{{ url_with('/products', filters, use=u) }}" {% if filters.use == u %}aria-current="true"{% endif %}>{{ t('use.' ~ u) }}</a></li>
+      <li><a class="chip chip-small" href="{{ url_with('/products', filters, use=('' if filters.use == u else u), page='') }}" {% if filters.use == u %}aria-current="true"{% endif %}>{{ t('use.' ~ u) }}</a></li>
       {% endfor %}
     </ul>
-  </nav>
+  </section>
+  <section class="filter-group">
+    <h2 class="filter-title">{{ t('products.availability') }}</h2>
+    <a class="toggle-link" href="{{ url_with('/products', filters, stock=('' if filters.stock else '1'), page='') }}" {% if filters.stock %}aria-current="true"{% endif %}>
+      <span class="toggle-box">{% if filters.stock %}{{ icon('check', 16) }}{% endif %}</span> {{ t('products.in_stock_only') }}
+    </a>
+  </section>
+{% endmacro %}
 
-  <p class="result-count" role="status">
-    {% if filters.q %}{{ t('products.results_for', count=total, q=filters.q) }}{% else %}{{ t('products.count', count=total) }}{% endif %}
-  </p>
+{% block content %}
+<div class="page-head">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="{{ t('product.breadcrumb') }}">
+      <a href="/">{{ t('nav.home') }}</a> {{ icon('chevron-right', 14) }}
+      {% if current_category %}<a href="/products">{{ t('products.title') }}</a> {{ icon('chevron-right', 14) }} <span>{{ loc(current_category, 'name') }}</span>
+      {% else %}<span>{{ t('products.title') }}</span>{% endif %}
+    </nav>
+    <h1>{% if current_category %}{{ loc(current_category, 'name') }}{% elif filters.q %}{{ t('products.search_title') }}{% else %}{{ t('products.title') }}{% endif %}</h1>
 
-  {% if products %}
-  <div class="product-grid">
-    {% for p in products %}{{ product_card(p) }}{% endfor %}
+    {# Search keeps the chosen category, use, sort and stock filter. #}
+    <form class="search search-page" action="/products" method="get" role="search">
+      <label class="visually-hidden" for="page-search">{{ t('search.label') }}</label>
+      <span class="search-icon">{{ icon('search', 20) }}</span>
+      <input id="page-search" name="q" type="search" maxlength="80" value="{{ filters.q }}"
+             placeholder="{{ t('search.placeholder') }}" enterkeyhint="search">
+      {% for key in ('category', 'use', 'sort', 'stock') %}{% if filters[key] %}<input type="hidden" name="{{ key }}" value="{{ filters[key] }}">{% endif %}{% endfor %}
+      <button type="submit" class="search-btn">{{ t('search.button') }}</button>
+    </form>
   </div>
-  {% else %}
-  <div class="card empty">
-    <p>{{ t('products.none') }}</p>
-    <a class="btn btn-outline" href="/products">{{ t('products.clear') }}</a>
-  </div>
-  {% endif %}
+</div>
 
-  {% if page_count > 1 %}
-  <nav class="pager" aria-label="{{ t('products.pages') }}">
-    {% if page > 1 %}<a class="btn btn-outline" href="{{ url_with('/products', filters, page=page - 1) }}">{{ t('products.prev') }}</a>{% endif %}
-    <span>{{ t('products.page_of', page=page, count=page_count) }}</span>
-    {% if page < page_count %}<a class="btn btn-outline" href="{{ url_with('/products', filters, page=page + 1) }}">{{ t('products.next') }}</a>{% endif %}
-  </nav>
-  {% endif %}
+<div class="container catalog-layout">
+  {# Wide screens: filters in a sidebar. #}
+  <aside class="filter-sidebar" aria-label="{{ t('products.filters') }}">
+    {{ filter_panel() }}
+  </aside>
+
+  <div class="catalog-main">
+    {# Phones: filters folded into a drawer. #}
+    <details class="filter-drawer">
+      <summary class="btn btn-ghost">{{ icon('filter', 18) }} {{ t('products.filters') }}</summary>
+      <div class="filter-drawer-body">{{ filter_panel() }}</div>
+    </details>
+
+    <div class="catalog-toolbar">
+      <p class="result-count" role="status">
+        {% if filters.q %}{{ t('products.results_for', count=total, q=filters.q) }}{% else %}{{ t('products.count', count=total) }}{% endif %}
+      </p>
+      <form class="sort-form" action="/products" method="get">
+        {% for key in ('q', 'category', 'use', 'stock') %}{% if filters[key] %}<input type="hidden" name="{{ key }}" value="{{ filters[key] }}">{% endif %}{% endfor %}
+        <label for="sort">{{ t('products.sort') }}</label>
+        <select id="sort" name="sort" data-autosubmit>
+          <option value="">{{ t('sort.default') }}</option>
+          {% for key in sorts %}<option value="{{ key }}" {% if filters.sort == key %}selected{% endif %}>{{ t('sort.' ~ key) }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-small js-hide">{{ t('products.apply') }}</button>
+      </form>
+    </div>
+
+    {# Active filters as removable pills. #}
+    {% if filters.q or filters.category or filters.use or filters.stock %}
+    <ul class="active-filters">
+      {% if filters.q %}<li><a class="pill" href="{{ url_with('/products', filters, q='', page='') }}">"{{ filters.q }}" {{ icon('close', 14) }}<span class="visually-hidden">{{ t('products.remove_filter') }}</span></a></li>{% endif %}
+      {% if current_category %}<li><a class="pill" href="{{ url_with('/products', filters, category='', page='') }}">{{ loc(current_category, 'name') }} {{ icon('close', 14) }}<span class="visually-hidden">{{ t('products.remove_filter') }}</span></a></li>{% endif %}
+      {% if filters.use %}<li><a class="pill" href="{{ url_with('/products', filters, use='', page='') }}">{{ t('use.' ~ filters.use) }} {{ icon('close', 14) }}<span class="visually-hidden">{{ t('products.remove_filter') }}</span></a></li>{% endif %}
+      {% if filters.stock %}<li><a class="pill" href="{{ url_with('/products', filters, stock='', page='') }}">{{ t('products.in_stock_only') }} {{ icon('close', 14) }}<span class="visually-hidden">{{ t('products.remove_filter') }}</span></a></li>{% endif %}
+      <li><a class="link-plain" href="/products">{{ t('products.clear') }}</a></li>
+    </ul>
+    {% endif %}
+
+    {% if products %}
+    <div class="product-grid product-grid-catalog">
+      {% for p in products %}{{ product_card(p) }}{% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <img src="/static/img/placeholder.svg" alt="" width="160" height="160">
+      <h2>{{ t('products.none_title') }}</h2>
+      <p>{{ t('products.none') }}</p>
+      <div class="button-row button-row-center">
+        <a class="btn btn-primary" href="/products">{{ t('products.clear') }}</a>
+        {% if shop.whatsapp_number %}<a class="btn btn-ghost" href="{{ whatsapp_link(shop.whatsapp_number, t('wa.looking_for', q=filters.q)) }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} {{ t('product.ask_whatsapp') }}</a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if page_count > 1 %}
+    <nav class="pager" aria-label="{{ t('products.pages') }}">
+      {% if page > 1 %}<a class="btn btn-ghost" href="{{ url_with('/products', filters, page=page - 1) }}">{{ icon('arrow-left', 18) }} {{ t('products.prev') }}</a>{% endif %}
+      <span>{{ t('products.page_of', page=page, count=page_count) }}</span>
+      {% if page < page_count %}<a class="btn btn-ghost" href="{{ url_with('/products', filters, page=page + 1) }}">{{ t('products.next') }} {{ icon('arrow-right', 18) }}</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

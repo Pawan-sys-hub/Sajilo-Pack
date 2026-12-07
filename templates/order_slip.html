@@ -1,0 +1,60 @@
+{% from "partials/icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ t('slip.title') }} {{ order.code }}</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+  <script src="/static/js/main.js" defer></script>
+</head>
+<body class="slip-page">
+  <div class="slip-actions no-print">
+    <button type="button" class="btn btn-primary" data-print>{{ icon('print', 20) }} {{ t('slip.print') }}</button>
+    <a class="btn btn-ghost" href="/order/{{ order.code }}/thanks">{{ icon('arrow-left', 20) }} {{ t('slip.back') }}</a>
+  </div>
+
+  <main class="slip">
+    <header class="slip-head">
+      <div class="brand"><img src="{{ LOGO_URL }}" alt="" width="48" height="48"><span class="brand-name">{{ t('site.name') }}</span></div>
+      <div class="slip-shop">
+        <strong>{{ shop.shop_legal_name }}</strong><br>
+        {{ t('footer.pan') }}: {{ shop.shop_pan }}<br>
+        {{ shop.shop_address }}<br>
+        {{ t('footer.phone') }}: {{ shop.shop_phone }}
+      </div>
+    </header>
+
+    {# Important: this is NOT a tax invoice. The shop gives the PAN bill on delivery. #}
+    <p class="slip-banner">{{ t('slip.not_invoice') }}</p>
+
+    <div class="slip-meta">
+      <div><span>{{ t('thanks.code') }}</span><strong>{{ order.code }}</strong></div>
+      <div><span>{{ t('slip.date') }}</span><strong>{{ order.created_at | nepal_date(True) }}</strong></div>
+      <div><span>{{ t('checkout.payment') }}</span><strong>{{ t('checkout.cod') }}</strong></div>
+    </div>
+
+    <div class="slip-customer">
+      <h2>{{ t('slip.deliver_to') }}</h2>
+      <p><strong>{{ order.customer_name }}</strong><br>{{ order.phone }}<br>{{ order.address }}{% if order.landmark %}<br>{{ t('checkout.landmark') }}: {{ order.landmark }}{% endif %}<br>{{ order.delivery_area_name }}</p>
+      {% if order.note %}<p><em>{{ t('checkout.note') }}:</em> {{ order.note }}</p>{% endif %}
+    </div>
+
+    <table class="slip-table">
+      <thead><tr><th>{{ t('slip.item') }}</th><th class="num">{{ t('slip.qty') }}</th><th class="num">{{ t('slip.rate') }}</th><th class="num">{{ t('slip.amount') }}</th></tr></thead>
+      <tbody>
+        {% for item in items %}
+        <tr><td>{{ item.product_name }} <small>({{ item.unit }})</small></td><td class="num">{{ item.quantity }}</td><td class="num">{{ item.unit_price | rupees }}</td><td class="num">{{ item.line_total | rupees }}</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><td colspan="3">{{ t('cart.subtotal') }}</td><td class="num">{{ order.subtotal | rupees }}</td></tr>
+        <tr><td colspan="3">{{ t('cart.delivery') }}</td><td class="num">{{ order.delivery_fee | rupees }}</td></tr>
+        <tr class="grand"><td colspan="3">{{ t('slip.to_pay') }}</td><td class="num">{{ order.total | rupees }}</td></tr>
+      </tfoot>
+    </table>
+    <p class="slip-foot">{{ t('slip.footer') }}</p>
+  </main>
+</body>
+</html>

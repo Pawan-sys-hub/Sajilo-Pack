@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 480">
+  <!-- Hero illustration: boxes, food containers, a carry bag and a bucket. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#CFE9E5"/><stop offset="1" stop-color="#E6F2F0"/>
+    </linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8C08A"/><stop offset="1" stop-color="#D9A866"/>
+    </linearGradient>
+  </defs>
+  <circle cx="290" cy="245" r="215" fill="url(#bg)"/>
+  <circle cx="470" cy="90" r="26" fill="#F59E0B" opacity="0.9"/>
+  <circle cx="90" cy="120" r="12" fill="#0F766E" opacity="0.35"/>
+  <circle cx="505" cy="330" r="9" fill="#0F766E" opacity="0.35"/>
+  <ellipse cx="290" cy="430" rx="210" ry="18" fill="#14231F" opacity="0.08"/>
+
+  <!-- big cardboard box -->
+  <g>
+    <path d="M150 250 L265 220 L265 420 L150 430 Z" fill="url(#box)"/>
+    <path d="M265 220 L360 245 L360 425 L265 420 Z" fill="#C99555"/>
+    <path d="M150 250 L265 220 L360 245 L245 278 Z" fill="#F0D2A4"/>
+    <path d="M150 250 L120 210 L235 182 L265 220 Z" fill="#E9C793"/>
+    <path d="M360 245 L392 205 L297 182 L265 220 Z" fill="#DDB27A"/>
+    <path d="M205 236 L205 300 L222 294 L222 231 Z" fill="#B98547" opacity="0.5"/>
+    <!-- smile on the box -->
+    <path d="M190 350 Q215 372 240 348" fill="none" stroke="#0F766E" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="196" cy="320" r="6" fill="#0F766E"/><circle cx="234" cy="316" r="6" fill="#0F766E"/>
+  </g>
+
+  <!-- stacked food containers -->
+  <g>
+    <rect x="370" y="330" width="120" height="70" rx="12" fill="#FFFFFF" stroke="#0F766E" stroke-width="5"/>
+    <rect x="362" y="318" width="136" height="20" rx="8" fill="#0F766E"/>
+    <rect x="378" y="258" width="104" height="56" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="5"/>
+    <rect x="371" y="247" width="118" height="17" rx="7" fill="#F59E0B"/>
+    <path d="M390 365 h80 M390 380 h55" stroke="#CFE9E5" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <!-- carry bag -->
+  <g>
+    <path d="M70 300 L150 300 L160 425 L60 425 Z" fill="#0F766E"/>
+    <path d="M88 300 C88 262 132 262 132 300" fill="none" stroke="#0B5A54" stroke-width="7"/>
+    <path d="M92 350 Q110 366 128 350" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- small bucket -->
+  <g>
+    <path d="M420 410 L500 410 L492 470 L428 470 Z" fill="#F59E0B" transform="translate(-30 -45)"/>
+    <path d="M392 365 C392 330 468 330 468 365" fill="none" stroke="#14231F" stroke-width="4" opacity="0.6"/>
+  </g>
+
+  <!-- sparkles -->
+  <path d="M110 70 v26 M97 83 h26" stroke="#F59E0B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M430 170 v18 M421 179 h18" stroke="#0F766E" stroke-width="4" stroke-linecap="round"/>
+</svg>

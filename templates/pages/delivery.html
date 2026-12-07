@@ -1,0 +1,36 @@
+{% extends "pages/_layout.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}{{ t('footer.delivery') }} | {{ t('site.name') }}{% endblock %}
+{% block page_body %}
+<h2>{{ t('pages.delivery_areas') }}</h2>
+{% if areas %}
+<table class="data-table">
+  <thead><tr><th>{{ t('checkout.area') }}</th><th class="num">{{ t('cart.delivery') }}</th></tr></thead>
+  <tbody>{% for a in areas %}<tr><td>{{ loc(a, 'name') }}</td><td class="num">{{ a.fee | rupees if a.fee else t('cart.free') }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p class="muted">{{ t('home.delivery_none') }}</p>{% endif %}
+{% if shop.free_delivery_over %}<p class="note note-success">{{ icon('sparkle', 18) }} {{ t('home.free_over', amount=shop.free_delivery_over | rupees) }}</p>{% endif %}
+{% if shop.min_order %}<p class="note">{{ icon('info', 18) }} {{ t('home.min_order', amount=shop.min_order | rupees) }}</p>{% endif %}
+
+{% if lang == 'ne' %}
+<h2>डेलिभरी कसरी हुन्छ</h2>
+<ol>
+  <li>तपाईं अनलाइन अर्डर गर्नुहुन्छ।</li>
+  <li>हामी फोन वा ह्वाट्सएपमा अर्डर पक्का गर्छौं।</li>
+  <li>हामी सामान तपाईंको ठेगानामा पुर्‍याउँछौं। तपाईं सामान हेरेर नगद तिर्नुहुन्छ र प्यान बिल पाउनुहुन्छ।</li>
+</ol>
+<p>डेलिभरी समय: <mark class="todo">[पसलले पक्का गर्ने: जस्तै, सामान्यतया १–२ दिन]</mark></p>
+<h2>फिर्ता र साटफेर</h2>
+<p><mark class="todo">[पसलले पक्का गर्ने: फिर्ता/साटफेर नियम। उदाहरण: बिग्रिएको वा गलत सामान आएमा डेलिभरीकै बेला भन्नुहोस्, हामी साटिदिन्छौं।]</mark></p>
+{% else %}
+<h2>How delivery works</h2>
+<ol>
+  <li>You place your order online.</li>
+  <li>We confirm the order by phone or WhatsApp.</li>
+  <li>We deliver to your address. You check the goods, pay in cash and receive a PAN bill.</li>
+</ol>
+<p>Delivery time: <mark class="todo">[Shop to confirm: e.g. usually within 1–2 days]</mark></p>
+<h2>Returns and exchanges</h2>
+<p><mark class="todo">[Shop to confirm the return policy. Example: if an item is damaged or wrong, tell the delivery person or call us on the same day and we will exchange it.]</mark></p>
+{% endif %}
+{% endblock %}

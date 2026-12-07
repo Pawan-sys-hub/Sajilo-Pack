@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+
+{% block title %}{{ t('checkout.title') }} | {{ t('site.name') }}{% endblock %}
+
+{% macro field_error(name) %}{% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ icon('alert', 14) }} {{ t(errors[name]) }}</p>{% endif %}{% endmacro %}
+
+{% block content %}
+<div class="container section-tight">
+  <ol class="checkout-steps" aria-label="{{ t('checkout.steps') }}">
+    <li class="done"><a href="/cart">{{ icon('check', 16) }} {{ t('checkout.step_cart') }}</a></li>
+    <li class="current" aria-current="step">{{ t('checkout.step_details') }}</li>
+    <li>{{ t('checkout.step_done') }}</li>
+  </ol>
+  <h1>{{ t('checkout.title') }}</h1>
+
+  {% if errors %}
+  <div class="note note-error" role="alert">{{ icon('alert', 18) }}
+    <span>{% if errors.cart %}{{ t(errors.cart) }}{% else %}{{ t('checkout.fix_fields') }}{% endif %}</span>
+  </div>
+  {% endif %}
+
+  <form method="post" action="/checkout" class="checkout-layout" novalidate data-checkout>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {# Honeypot: hidden from people, bots fill it in. #}
+    <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+
+    <div class="checkout-form">
+      <section class="form-card">
+        <h2><span class="step-badge">1</span> {{ t('checkout.contact') }}</h2>
+        <div class="field">
+          <label for="name">{{ t('checkout.name') }} <span class="req">*</span></label>
+          <input id="name" name="name" type="text" maxlength="80" required autocomplete="name" value="{{ values.name or '' }}"
+                 {% if errors.name %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+          {{ field_error('name') }}
+        </div>
+        <div class="field">
+          <label for="phone">{{ t('checkout.phone') }} <span class="req">*</span></label>
+          <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="20" required autocomplete="tel"
+                 placeholder="98XXXXXXXX" value="{{ values.phone_raw or '' }}"
+                 aria-describedby="phone-hint{% if errors.phone %} phone-error{% endif %}" {% if errors.phone %}aria-invalid="true"{% endif %}>
+          <p class="hint" id="phone-hint">{{ t('checkout.phone_hint') }}</p>
+          {{ field_error('phone') }}
+        </div>
+      </section>
+
+      <section class="form-card">
+        <h2><span class="step-badge">2</span> {{ t('checkout.delivery') }}</h2>
+        <fieldset class="field">
+          <legend>{{ t('checkout.area') }} <span class="req">*</span></legend>
+          {% if areas %}
+          <div class="area-options">
+            {% for a in areas %}
+            <label class="radio-card">
+              <input type="radio" name="area" value="{{ a.id }}" data-fee="{{ a.fee }}" required
+                     {% if values.area == a.id | string %}checked{% endif %}>
+              <span class="radio-card-body"><strong>{{ loc(a, 'name') }}</strong>
+                <small>{% if cart.free_delivery %}{{ t('cart.free') }}{% elif a.fee %}{{ a.fee | rupees }}{% else %}{{ t('cart.free') }}{% endif %}</small></span>
+            </label>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="note note-warn">{{ t('checkout.no_areas') }}</p>
+          {% endif %}
+          {{ field_error('area') }}
+        </fieldset>
+        <div class="field">
+          <label for="address">{{ t('checkout.address') }} <span class="req">*</span></label>
+          <textarea id="address" name="address" rows="2" maxlength="300" required autocomplete="street-address"
+                    placeholder="{{ t('checkout.address_ph') }}" {% if errors.address %}aria-invalid="true" aria-describedby="address-error"{% endif %}>{{ values.address or '' }}</textarea>
+          {{ field_error('address') }}
+        </div>
+        <div class="field">
+          <label for="landmark">{{ t('checkout.landmark') }}</label>
+          <input id="landmark" name="landmark" type="text" maxlength="150" placeholder="{{ t('checkout.landmark_ph') }}" value="{{ values.landmark or '' }}">
+        </div>
+        <div class="field">
+          <label for="note">{{ t('checkout.note') }}</label>
+          <textarea id="note" name="note" rows="2" maxlength="500" placeholder="{{ t('checkout.note_ph') }}">{{ values.note or '' }}</textarea>
+        </div>
+      </section>
+
+      <section class="form-card">
+        <h2><span class="step-badge">3</span> {{ t('checkout.payment') }}</h2>
+        <div class="radio-card radio-card-static">
+          <span class="radio-dot"></span>
+          <span class="radio-card-body"><strong>{{ icon('cash', 18) }} {{ t('checkout.cod') }}</strong><small>{{ t('checkout.cod_text') }}</small></span>
+        </div>
+      </section>
+    </div>
+
+    <aside class="summary-card checkout-summary" aria-labelledby="order-summary">
+      <h2 id="order-summary">{{ t('checkout.your_order') }}</h2>
+      <ul class="summary-lines">
+        {% for line in cart.lines %}
+        <li>
+          <img src="{{ product_image(line.product) }}" alt="" width="48" height="48">
+          <span>{{ loc(line.product, 'name') }}<small>{{ line.qty }} × {{ line.unit_price | rupees }}</small></span>
+          <strong>{{ line.line_total | rupees }}</strong>
+        </li>
+        {% endfor %}
+      </ul>
+      <dl class="totals">
+        <div><dt>{{ t('cart.subtotal') }}</dt><dd data-subtotal="{{ cart.subtotal }}">{{ cart.subtotal | rupees }}</dd></div>
+        <div><dt>{{ t('cart.delivery') }}</dt><dd data-fee-display data-free="{{ 1 if cart.free_delivery else 0 }}"
+            data-free-text="{{ t('cart.free') }}" data-choose-text="{{ t('checkout.choose_area') }}" data-currency="{{ 'रु' if lang == 'ne' else 'Rs' }}">
+          {% if cart.delivery_fee is not none %}{{ cart.delivery_fee | rupees if cart.delivery_fee else t('cart.free') }}{% else %}{{ t('checkout.choose_area') }}{% endif %}</dd></div>
+        <div class="totals-grand"><dt>{{ t('cart.total') }}</dt><dd data-total-display>{{ cart.total | rupees }}</dd></div>
+      </dl>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('check', 20) }} {{ t('checkout.place') }}</button>
+      <p class="muted small center">{{ t('checkout.place_note') }}</p>
+      <a class="link-arrow" href="/cart">{{ icon('arrow-left', 16) }} {{ t('checkout.back') }}</a>
+    </aside>
+  </form>
+</div>
+{% endblock %}

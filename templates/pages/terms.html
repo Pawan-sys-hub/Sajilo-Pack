@@ -1,0 +1,26 @@
+{% extends "pages/_layout.html" %}
+{% block title %}{{ t('footer.terms') }} | {{ t('site.name') }}{% endblock %}
+{% block page_body %}
+<p><mark class="todo">{{ t('pages.terms_review') }}</mark></p>
+{% if lang == 'ne' %}
+<h2>विक्रेता</h2>
+<p>यो साइटबाट बिक्री {{ shop.shop_legal_name }} (प्यान: {{ shop.shop_pan }}) ले गर्छ।</p>
+<h2>मूल्य</h2>
+<p>सबै मूल्य नेपाली रुपैयाँमा छन्। मूल्य परिवर्तन हुन सक्छ। अर्डर गर्दाको मूल्य नै लाग्छ।</p>
+<h2>अर्डर र भुक्तानी</h2>
+<p>हामी फोन वा ह्वाट्सएपमा अर्डर पक्का गर्छौं। भुक्तानी सामान पाएपछि नगदमा मात्र हुन्छ। सामान नभएमा हामी तपाईंलाई खबर गर्छौं।</p>
+<h2>बिल</h2>
+<p>अर्डर स्लिप कर बिजक होइन। प्यान बिल डेलिभरीमा दिइन्छ।</p>
+{% else %}
+<h2>Seller</h2>
+<p>Sales on this website are made by {{ shop.shop_legal_name }} (PAN: {{ shop.shop_pan }}).</p>
+<h2>Prices</h2>
+<p>All prices are in Nepali rupees. Prices may change. You pay the price shown when you placed the order.</p>
+<h2>Orders and payment</h2>
+<p>We confirm every order by phone or WhatsApp. Payment is cash on delivery only. If an item is not available, we will tell you before delivery.</p>
+<h2>Bills</h2>
+<p>The order slip from this website is not a tax invoice. The PAN bill is given on delivery.</p>
+<h2>Delivery area</h2>
+<p>We deliver inside the Kathmandu valley only.</p>
+{% endif %}
+{% endblock %}

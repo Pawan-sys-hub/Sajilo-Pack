@@ -9,6 +9,25 @@ USES = ("kitchen", "packaging", "hotel", "storage", "cleaning")
 PAGE_SIZE = 24
 MAX_SEARCH_LENGTH = 80
 
+# Sort options for the product list: key -> fixed ORDER BY text.
+SORTS = {
+    "popular": "COALESCE(v.views, 0) DESC, p.name_en",
+    "price_low": "p.bulk_only, p.price, p.name_en",
+    "price_high": "p.bulk_only, p.price DESC, p.name_en",
+    "newest": "p.created_at DESC, p.id DESC",
+    "name": "p.name_en",
+}
+DEFAULT_SORT = "c.sort_order, p.name_en"
+
+# Views in the last 30 days, joined in for "popular" sorting.
+RECENT_VIEWS_JOIN = """
+    LEFT JOIN (
+        SELECT product_id, SUM(view_count) AS views
+        FROM product_views WHERE view_date >= CURRENT_DATE - 30
+        GROUP BY product_id
+    ) v ON v.product_id = p.id
+"""
+
 # Columns shown on product cards and detail pages.
 PRODUCT_COLUMNS = """
     p.id, p.slug, p.name_en, p.name_ne, p.description_en, p.description_ne,
@@ -25,14 +44,27 @@ def escape_like(text: str) -> str:
 
 def list_categories(conn) -> list[dict]:
     return conn.execute(
-        "SELECT id, slug, name_en, name_ne FROM categories ORDER BY sort_order, name_en"
+        "SELECT id, slug, name_en, name_ne, sort_order FROM categories ORDER BY sort_order, name_en"
     ).fetchall()
 
 
-def search_products(conn, q: str = "", category: str = "", use: str = "", page: int = 1):
+def categories_with_counts(conn) -> list[dict]:
+    """Categories with the number of visible products in each."""
+    return conn.execute(
+        """SELECT c.id, c.slug, c.name_en, c.name_ne,
+                  COUNT(p.id) FILTER (WHERE p.is_visible) AS product_count
+           FROM categories c LEFT JOIN products p ON p.category_id = c.id
+           GROUP BY c.id ORDER BY c.sort_order, c.name_en"""
+    ).fetchall()
+
+
+def search_products(conn, q: str = "", category: str = "", use: str = "", page: int = 1,
+                    sort: str = "", in_stock: bool = False):
     """Return (products, total_count) for the product list page."""
     where = ["p.is_visible"]
     params: list = []
+    if in_stock:
+        where.append("p.stock_qty > 0")
 
     if category:
         where.append("c.slug = %s")
@@ -56,8 +88,9 @@ def search_products(conn, q: str = "", category: str = "", use: str = "", page: 
         SELECT {PRODUCT_COLUMNS}, COUNT(*) OVER () AS total_count
         FROM products p
         JOIN categories c ON c.id = p.category_id
+        {RECENT_VIEWS_JOIN}
         WHERE {" AND ".join(where)}
-        ORDER BY c.sort_order, p.name_en
+        ORDER BY {SORTS.get(sort, DEFAULT_SORT)}
         LIMIT %s OFFSET %s
         """,
         params,
@@ -109,6 +142,14 @@ def popular_products(conn, limit: int = 8) -> list[dict]:
         ORDER BY COALESCE(v.views, 0) DESC, p.name_en
         LIMIT %s
         """,
+        (limit,),
+    ).fetchall()
+
+
+def newest_products(conn, limit: int = 4) -> list[dict]:
+    return conn.execute(
+        f"""SELECT {PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id
+            WHERE p.is_visible ORDER BY p.created_at DESC, p.id DESC LIMIT %s""",
         (limit,),
     ).fetchall()
 

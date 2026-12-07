@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+
+{% block title %}{{ t('thanks.title') }} | {{ t('site.name') }}{% endblock %}
+
+{% block content %}
+<div class="container section-tight">
+  <ol class="checkout-steps" aria-label="{{ t('checkout.steps') }}">
+    <li class="done">{{ icon('check', 16) }} {{ t('checkout.step_cart') }}</li>
+    <li class="done">{{ icon('check', 16) }} {{ t('checkout.step_details') }}</li>
+    <li class="current" aria-current="step">{{ t('checkout.step_done') }}</li>
+  </ol>
+
+  <div class="thanks-layout">
+    <section class="thanks-card">
+      <span class="success-mark">{{ icon('check', 44) }}</span>
+      <h1>{{ t('thanks.title') }}</h1>
+      <p class="lead">{{ t('thanks.text', name=order.customer_name) }}</p>
+
+      <div class="order-code-box">
+        <span class="muted small">{{ t('thanks.code') }}</span>
+        <strong class="order-code">{{ order.code }}</strong>
+        <button type="button" class="btn btn-small" data-copy="{{ order.code }}" data-copied="{{ t('share.copied') }}">{{ icon('copy', 16) }} <span data-copy-label>{{ t('thanks.copy_code') }}</span></button>
+      </div>
+      <p class="muted small">{{ t('thanks.keep_code') }}</p>
+
+      <div class="button-col">
+        {% if shop.whatsapp_number %}
+        <a class="btn btn-whatsapp btn-lg btn-block" href="{{ whatsapp_link(shop.whatsapp_number, wa_text) }}" rel="noopener" target="_blank">{{ icon('chat', 20) }} {{ t('thanks.send_whatsapp') }}</a>
+        {% endif %}
+        <a class="btn btn-ghost btn-block" href="/order/{{ order.code }}/slip" target="_blank">{{ icon('print', 20) }} {{ t('thanks.slip') }}</a>
+        <a class="btn btn-ghost btn-block" href="/order-status">{{ icon('truck', 20) }} {{ t('nav.track') }}</a>
+      </div>
+
+      <h2 class="h3">{{ t('thanks.next_title') }}</h2>
+      <ol class="next-steps">
+        <li>{{ icon('phone', 20) }} {{ t('thanks.next1') }}</li>
+        <li>{{ icon('truck', 20) }} {{ t('thanks.next2', area=order.delivery_area_name) }}</li>
+        <li>{{ icon('cash', 20) }} {{ t('thanks.next3', total=order.total | rupees) }}</li>
+      </ol>
+    </section>
+
+    <aside class="summary-card">
+      <h2>{{ t('checkout.your_order') }}</h2>
+      {% include "partials/order_summary.html" %}
+      <dl class="mini-details">
+        <div><dt>{{ t('checkout.name') }}</dt><dd>{{ order.customer_name }}</dd></div>
+        <div><dt>{{ t('checkout.phone') }}</dt><dd>{{ order.phone }}</dd></div>
+        <div><dt>{{ t('checkout.address') }}</dt><dd>{{ order.address }}{% if order.landmark %} ({{ order.landmark }}){% endif %}</dd></div>
+        <div><dt>{{ t('checkout.payment') }}</dt><dd>{{ t('checkout.cod') }}</dd></div>
+      </dl>
+    </aside>
+  </div>
+</div>
+{% endblock %}

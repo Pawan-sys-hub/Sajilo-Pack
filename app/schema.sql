@@ -166,3 +166,15 @@ CREATE TABLE IF NOT EXISTS admins (
     last_login_at        TIMESTAMPTZ,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ---------- Later additions (safe to re-run) ----------
+
+-- Raising session_version logs the admin out everywhere (logout, password change).
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 1;
+
+-- Order status lookup uses code + phone together.
+CREATE INDEX IF NOT EXISTS idx_orders_code_phone ON orders (code, phone);
+CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders (phone);
+
+-- Inquiries: when the status last changed.
+ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();

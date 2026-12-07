@@ -1,10 +1,18 @@
 {% extends "base.html" %}
-{# Generic error page: shows no internal details. #}
+{# Generic error page: never shows internal details. #}
 {% block title %}{{ t('error.title') }} | {{ t('site.name') }}{% endblock %}
 {% block content %}
-<section class="container section narrow">
-  <h1>{{ t('error.title') }}</h1>
-  <p>{{ t('error.text') }}</p>
-  <a class="btn btn-primary" href="/">{{ t('error.back_home') }}</a>
+<section class="container section narrow-center">
+  <div class="empty-state">
+    <p class="big-code">{{ status_code }}</p>
+    {% if kind == 'csrf' %}
+      <h1>{{ t('error.csrf_title') }}</h1><p>{{ t('error.csrf_text') }}</p>
+    {% elif kind == 'busy' %}
+      <h1>{{ t('error.busy_title') }}</h1><p>{{ t('error.busy_text') }}</p>
+    {% else %}
+      <h1>{{ t('error.title') }}</h1><p>{{ t('error.text') }}</p>
+    {% endif %}
+    <a class="btn btn-primary" href="/">{{ t('error.back_home') }}</a>
+  </div>
 </section>
 {% endblock %}

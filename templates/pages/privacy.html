@@ -1,0 +1,39 @@
+{% extends "pages/_layout.html" %}
+{% block title %}{{ t('footer.privacy') }} | {{ t('site.name') }}{% endblock %}
+{% block page_body %}
+{% if lang == 'ne' %}
+<p class="lead">हामी तपाईंको अर्डर पुर्‍याउन चाहिने जानकारी मात्र लिन्छौं।</p>
+<h2>हामी के जानकारी लिन्छौं</h2>
+<ul>
+  <li><strong>अर्डर गर्दा:</strong> नाम, मोबाइल नम्बर, ठेगाना, नजिकको चिनारी स्थान, टिप्पणी, र तपाईंले किनेका सामान।</li>
+  <li><strong>थोक सोधपुछ गर्दा:</strong> नाम, व्यवसायको नाम, मोबाइल नम्बर, चाहिएको सामान र परिमाण।</li>
+</ul>
+<h2>किन</h2>
+<p>अर्डर पक्का गर्न, सामान पुर्‍याउन, प्यान बिल बनाउन, र थोक सोधपुछमा फोन गर्न मात्र।</p>
+<h2>कसले हेर्छ</h2>
+<p>पसलका कर्मचारी मात्र। हामी तपाईंको जानकारी बेच्दैनौं र विज्ञापन कम्पनीलाई दिँदैनौं। यो साइटमा कुनै बाहिरी ट्र्याकर छैन।</p>
+<h2>कुकीहरू</h2>
+<p>हामी दुईवटा कुकी मात्र प्रयोग गर्छौं: तपाईंको कार्ट र सुरक्षाका लागि एउटा, र भाषा सम्झन एउटा।</p>
+<h2>कति समय राख्छौं</h2>
+<p><mark class="todo">[पसलले लेखापालसँग पक्का गर्ने: जस्तै, कर रेकर्डका लागि कानुनले तोकेको समयसम्म]</mark> त्यसपछि अर्डरहरू मेटाइन्छन्।</p>
+<h2>तपाईंको अधिकार</h2>
+<p>तपाईंको जानकारी हेर्न, सच्याउन वा मेटाउन पसललाई सम्पर्क गर्नुहोस्: {{ shop.shop_phone }}।</p>
+{% else %}
+<p class="lead">We only collect what we need to deliver your order.</p>
+<h2>What we collect</h2>
+<ul>
+  <li><strong>When you order:</strong> name, mobile number, address, landmark, your note and the items you bought.</li>
+  <li><strong>When you ask for a bulk quote:</strong> name, business name, mobile number, what you need and rough quantity.</li>
+</ul>
+<h2>Why</h2>
+<p>Only to confirm and deliver your order, prepare the PAN bill, and call you back about a bulk quotation.</p>
+<h2>Who can see it</h2>
+<p>Only the shop's staff. We do not sell your data or share it with advertisers. This website has no third-party trackers or analytics.</p>
+<h2>Cookies</h2>
+<p>We use only two cookies: one for your cart and security, and one to remember your language.</p>
+<h2>How long we keep it</h2>
+<p><mark class="todo">[Shop to confirm with its accountant: e.g. as long as the law requires for tax records]</mark> After that, orders are deleted.</p>
+<h2>Your rights</h2>
+<p>To see, correct or delete your data, contact the shop at {{ shop.shop_phone }}.</p>
+{% endif %}
+{% endblock %}

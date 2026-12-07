@@ -1,0 +1,12 @@
+{% from "partials/icons.html" import icon %}
+{# One-time messages ("Added to cart", errors...) set by the server. #}
+{% if flashes %}
+<div class="container flash-list" role="status" aria-live="polite">
+  {% for message in flashes %}
+  <p class="flash flash-{{ message.kind }}">
+    {{ icon('check-circle' if message.kind == 'success' else 'alert', 20) }}
+    <span>{{ message.text }}</span>
+  </p>
+  {% endfor %}
+</div>
+{% endif %}

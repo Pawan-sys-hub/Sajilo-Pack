@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+
+{% block title %}{{ t('cart.title') }} | {{ t('site.name') }}{% endblock %}
+
+{% block content %}
+<div class="container section-tight">
+  <h1>{{ t('cart.title') }}{% if cart.lines %} <span class="title-count">({{ cart.lines | length }})</span>{% endif %}</h1>
+
+  {% for problem in cart.problems %}
+  <p class="note note-warn">{{ icon('alert', 18) }} {{ t(problem.key, name=problem.name_en) }}</p>
+  {% endfor %}
+
+  {% if cart.lines %}
+  <div class="cart-layout">
+    <section class="cart-lines" aria-label="{{ t('cart.items') }}">
+      {% for line in cart.lines %}
+      {% set p = line.product %}
+      <article class="cart-line">
+        <a href="/products/{{ p.slug }}" class="cart-line-img"><img src="{{ product_image(p) }}" alt="" width="96" height="96" loading="lazy"></a>
+        <div class="cart-line-info">
+          <h2 class="cart-line-name"><a href="/products/{{ p.slug }}">{{ loc(p, 'name') }}</a></h2>
+          <p class="muted small">{{ line.unit_price | rupees }} / {{ p.unit }}{% if p.min_qty > 1 %} · {{ t('product.min_short', qty=p.min_qty) }}{% endif %}</p>
+          {% if line.problem %}<p class="field-error small">{{ icon('alert', 14) }} {{ t(line.problem, qty=p.min_qty if line.problem == 'cart.problem_min' else p.stock_qty) }}</p>{% endif %}
+
+          {# Quantity: the - and + buttons submit the new number. Works without JavaScript. #}
+          <form class="cart-line-form" method="post" action="/cart/update">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="product_id" value="{{ p.id }}">
+            {# First submit button = the one used when Enter is pressed in the box. #}
+            <button type="submit" class="visually-hidden" tabindex="-1">{{ t('cart.update') }}</button>
+            <div class="stepper stepper-small">
+              <button type="submit" name="qty" value="{{ line.qty - 1 }}" class="stepper-btn" aria-label="{{ t('cart.decrease') }}: {{ loc(p, 'name') }}">{{ icon('minus', 16) }}</button>
+              <label class="visually-hidden" for="qty-{{ p.id }}">{{ t('cart.quantity') }}: {{ loc(p, 'name') }}</label>
+              <input id="qty-{{ p.id }}" name="qty_typed" type="number" inputmode="numeric" value="{{ line.qty }}" min="0" max="10000" data-autosubmit-change>
+              <button type="submit" name="qty" value="{{ line.qty + 1 }}" class="stepper-btn" aria-label="{{ t('cart.increase') }}: {{ loc(p, 'name') }}">{{ icon('plus', 16) }}</button>
+            </div>
+            <button type="submit" name="action" value="remove" class="link-btn">{{ icon('trash', 16) }} {{ t('cart.remove') }}</button>
+          </form>
+        </div>
+        <p class="cart-line-total">{{ line.line_total | rupees }}</p>
+      </article>
+      {% endfor %}
+      <a class="link-arrow" href="/products">{{ icon('arrow-left', 18) }} {{ t('cart.continue') }}</a>
+    </section>
+
+    <aside class="summary-card" aria-labelledby="summary-title">
+      <h2 id="summary-title">{{ t('cart.summary') }}</h2>
+
+      {% if cart.free_over %}
+      <div class="free-progress">
+        {% if cart.free_delivery %}
+          <p class="note-success-text">{{ icon('check-circle', 18) }} {{ t('cart.free_reached') }}</p>
+        {% else %}
+          <p>{{ t('cart.free_progress', amount=cart.short_of_free | rupees) }}</p>
+        {% endif %}
+        <progress max="{{ cart.free_over }}" value="{{ [cart.subtotal, cart.free_over] | min }}">{{ cart.subtotal }}</progress>
+      </div>
+      {% endif %}
+
+      <dl class="totals">
+        <div><dt>{{ t('cart.subtotal') }}</dt><dd>{{ cart.subtotal | rupees }}</dd></div>
+        <div><dt>{{ t('cart.delivery') }}</dt><dd>{% if cart.free_delivery %}{{ t('cart.free') }}{% elif areas %}{{ t('cart.delivery_from', amount=(areas | map(attribute='fee') | min) | rupees) }}{% else %}{{ t('cart.at_checkout') }}{% endif %}</dd></div>
+      </dl>
+      <p class="muted small">{{ t('cart.delivery_note') }}</p>
+
+      {% if cart.below_minimum %}
+        <p class="note note-warn">{{ icon('info', 18) }} {{ t('cart.minimum', min=cart.min_order | rupees, short=cart.short_of_minimum | rupees) }}</p>
+        <span class="btn btn-primary btn-lg btn-block btn-disabled" aria-disabled="true">{{ t('cart.checkout') }}</span>
+      {% elif cart.has_line_problems %}
+        <p class="note note-warn">{{ icon('alert', 18) }} {{ t('cart.fix_problems') }}</p>
+        <span class="btn btn-primary btn-lg btn-block btn-disabled" aria-disabled="true">{{ t('cart.checkout') }}</span>
+      {% else %}
+        <a class="btn btn-primary btn-lg btn-block" href="/checkout">{{ t('cart.checkout') }} {{ icon('arrow-right', 20) }}</a>
+      {% endif %}
+
+      <ul class="mini-trust">
+        <li>{{ icon('cash', 18) }} {{ t('home.trust_cod') }}</li>
+        <li>{{ icon('receipt', 18) }} {{ t('home.trust_pan') }}</li>
+        <li>{{ icon('shield', 18) }} {{ t('cart.no_account') }}</li>
+      </ul>
+    </aside>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <img src="/static/img/kit.svg" alt="" width="220" height="170">
+    <h2>{{ t('cart.empty_title') }}</h2>
+    <p>{{ t('cart.empty') }}</p>
+    <div class="button-row button-row-center">
+      <a class="btn btn-primary btn-lg" href="/products">{{ t('home.shop_now') }}</a>
+      <a class="btn btn-ghost btn-lg" href="/kits">{{ t('home.kits_button') }}</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

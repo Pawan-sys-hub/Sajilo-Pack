@@ -1,24 +1,37 @@
-{# One product in a grid. Expects `p` (a product row). #}
+{% from "partials/icons.html" import icon %}
+{# One product in a grid. Expects `p` (a product row). Needs "with context"
+   when imported, so it can use csrf_token and current_path. #}
 {% macro product_card(p) -%}
 {% set status = stock_status(p) %}
 <article class="product-card">
   <a class="product-card-link" href="/products/{{ p.slug }}">
     <div class="product-card-img">
-      <img src="{{ ('/static/uploads/' ~ p.image_path) if p.image_path else PLACEHOLDER_IMG }}"
-           alt="{{ loc(p, 'name') }}" width="400" height="400" loading="lazy" decoding="async">
+      <img src="{{ product_image(p) }}" alt="{{ loc(p, 'name') }}" width="480" height="480" loading="lazy" decoding="async">
       {% if p.is_sample %}<span class="badge badge-sample">{{ t('product.sample') }}</span>{% endif %}
+      {% if status != 'in' %}<span class="badge badge-corner badge-{{ status }}">{{ t('stock.' ~ status) }}</span>{% endif %}
     </div>
-    <h3 class="product-card-name">{{ loc(p, 'name') }}</h3>
+    <div class="product-card-body">
+      <p class="product-card-cat">{{ loc(p, 'category_name') }}</p>
+      <h3 class="product-card-name">{{ loc(p, 'name') }}</h3>
+      <p class="product-card-meta">{% if p.size %}{{ p.size }} · {% endif %}{{ t('product.per_unit', unit=p.unit) }}{% if p.min_qty > 1 %} · {{ t('product.min_short', qty=p.min_qty) }}{% endif %}</p>
+    </div>
   </a>
-  <p class="product-card-meta">{% if p.size %}{{ p.size }} · {% endif %}{{ t('product.per_unit', unit=p.unit) }}</p>
   <div class="product-card-bottom">
     {% if p.bulk_only %}
       <span class="price price-quote">{{ t('product.bulk_only') }}</span>
+      <a class="round-btn round-btn-outline" href="/bulk" aria-label="{{ t('home.bulk_quote') }}: {{ loc(p, 'name') }}">{{ icon('arrow-right', 20) }}</a>
     {% else %}
       <span class="price">{{ p.price | rupees }}</span>
+      {% if status != 'out' %}
+      <form method="post" action="/cart/add" data-add-to-cart>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="product_id" value="{{ p.id }}">
+        <input type="hidden" name="qty" value="{{ p.min_qty }}">
+        <input type="hidden" name="next" value="{{ current_full_path }}">
+        <button type="submit" class="round-btn" aria-label="{{ t('product.add_named', name=loc(p, 'name')) }}">{{ icon('plus', 22) }}</button>
+      </form>
+      {% endif %}
     {% endif %}
-    <span class="badge badge-stock badge-{{ status }}">{{ t('stock.' ~ status) }}</span>
   </div>
-  {# Phase 3: round "+" add-to-cart button goes here. #}
 </article>
 {%- endmacro %}

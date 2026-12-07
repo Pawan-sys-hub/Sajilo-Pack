@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <!-- Placeholder for hotel and kitchen products without a photo. -->
+  <rect width="400" height="400" fill="#FDF3E1"/>
+  <circle cx="200" cy="210" r="130" fill="#FBE7C2"/>
+  <ellipse cx="200" cy="325" rx="120" ry="12" fill="#14231F" opacity="0.07"/>
+  <rect x="110" y="235" width="180" height="85" rx="14" fill="#FFFFFF" stroke="#0F766E" stroke-width="6"/>
+  <rect x="100" y="222" width="200" height="22" rx="9" fill="#0F766E"/>
+  <rect x="128" y="160" width="144" height="60" rx="12" fill="#FFFFFF" stroke="#0F766E" stroke-width="6"/>
+  <rect x="118" y="148" width="164" height="18" rx="8" fill="#F59E0B"/>
+  <path d="M135 275 h110 M135 295 h70" stroke="#CFE9E5" stroke-width="7" stroke-linecap="round"/>
+</svg>

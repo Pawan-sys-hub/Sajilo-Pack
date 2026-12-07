@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220">
+  <!-- Starter kit illustration: an open box with items inside. -->
+  <ellipse cx="140" cy="205" rx="110" ry="10" fill="#000" opacity="0.15"/>
+  <rect x="78" y="40" width="44" height="70" rx="8" fill="#FFFFFF"/>
+  <rect x="74" y="32" width="52" height="14" rx="5" fill="#F59E0B"/>
+  <rect x="130" y="58" width="70" height="50" rx="10" fill="#E6F2F0"/>
+  <rect x="125" y="50" width="80" height="14" rx="6" fill="#FFFFFF"/>
+  <circle cx="190" cy="40" r="20" fill="#FFFFFF" opacity="0.9"/>
+  <path d="M40 100 L240 100 L225 200 L55 200 Z" fill="#E8C08A"/>
+  <path d="M40 100 L20 70 L120 80 L140 100 Z" fill="#F0D2A4"/>
+  <path d="M240 100 L260 70 L160 80 L140 100 Z" fill="#DDB27A"/>
+  <path d="M110 150 Q140 172 170 150" fill="none" stroke="#0F766E" stroke-width="8" stroke-linecap="round"/>
+</svg>
