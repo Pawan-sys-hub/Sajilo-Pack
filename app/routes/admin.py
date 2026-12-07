@@ -146,8 +146,11 @@ def _product_form_page(request, admin, conn, product, values, errors, status_cod
 def product_new(request: Request):
     admin = require_admin(request)
     with get_conn() as conn:
-        defaults = {"unit": "piece", "min_qty": 1, "low_stock_threshold": 5, "stock_qty": 0,
-                    "is_visible": True, "uses": []}
+        # Every field the form shows, so the template never meets a missing value.
+        defaults = {"name_en": "", "name_ne": "", "slug": "", "category_id": 0, "uses": [],
+                    "size": "", "material": "", "unit": "piece", "min_qty": 1, "price": None,
+                    "stock_qty": 0, "low_stock_threshold": 5, "description_en": "", "description_ne": "",
+                    "is_visible": True, "bulk_only": False, "is_sample": False}
         return _product_form_page(request, admin, conn, None, defaults, {})
 
 
@@ -434,7 +437,9 @@ def _kit_form(request, admin, conn, kit, values, items, errors, status_code=200)
 def kit_new(request: Request):
     admin = require_admin(request)
     with get_conn() as conn:
-        return _kit_form(request, admin, conn, None, {"is_visible": True, "sort_order": 0}, [], {})
+        return _kit_form(request, admin, conn, None, {
+            "name_en": "", "name_ne": "", "description_en": "", "description_ne": "",
+            "is_visible": True, "sort_order": 0}, [], {})
 
 
 @router.get("/kits/{kit_id}")
