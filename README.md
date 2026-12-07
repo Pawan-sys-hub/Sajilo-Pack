@@ -14,11 +14,17 @@ Online shop for a family packaging and plastics shop in Kathmandu. Built by Nexo
 - See each product's size, material, unit, minimum order quantity and stock status.
 - Use the cart. Prices always come from the database, never from the browser.
 - Choose a delivery area. The cart shows the minimum order, the delivery fee and the free-delivery limit.
-- Check out as a guest: name, phone, address, landmark and note. Payment is cash on delivery.
-- After ordering:
-  - a confirmation page with a "send my order on WhatsApp" button
-  - a printable order slip (clearly **not** a tax invoice; the PAN bill comes with the delivery)
-- Track an order. The lookup needs both the order code and the phone number. The customer can also reorder.
+- **An account is needed to order.** Sign up with name, mobile number and password (business name and email are optional). Anyone can browse and fill the cart without one; checkout asks them to log in and then brings them back.
+- Checkout: pick a saved address or type a new one (optionally saved for next time). Payment is cash on delivery.
+- My account:
+  - overview (orders, on the way, saved items, total spent)
+  - my orders with status steps, reorder, and cancel while the order is still "new"
+  - up to 10 saved addresses with a default
+  - saved items (heart button on every product)
+  - profile, change password, delete account (order history is kept without the name link)
+- Forgot password: there is no SMS or email service, so the customer calls or WhatsApps the shop and the shop sets a temporary password from the admin. The customer must change it at the next login.
+- After ordering: a confirmation page with a "send my order on WhatsApp" button and a printable order slip (not a tax invoice).
+- Track an order without logging in: the lookup needs both the order code and the phone number.
 - Starter kits for restaurants, shops and homes, with one-click "add whole kit".
 - A bulk / wholesale request form. The shop calls back.
 - Pages: About, Delivery, Privacy, Terms, Contact, a FAQ on the home page, and a floating WhatsApp button.
@@ -29,13 +35,14 @@ Online shop for a family packaging and plastics shop in Kathmandu. Built by Nexo
   - a canonical link on every page
 
 **Shop owner (`/admin`, English only)**
-- Dashboard: today's orders, pending orders, new inquiries, low-stock list, and a warning while sample data is still there.
-- Products: add or edit, photo upload, hide or show, bulk-only, low-stock alert.
+- Sidebar with counts (new orders, new inquiries, low stock) and a search box that finds orders, customers and products. Works on phones (menu button).
+- Dashboard: sales today / 30 days with change, a 14-day chart, a "getting the shop ready" checklist, latest orders, stock alerts, top products and new inquiries.
 - Orders:
-  - filter by status, date or search
-  - detail page with call and WhatsApp buttons
-  - change status (cancelling puts the stock back)
-  - CSV export
+  - tabs by status with counts, date filter, search, CSV export
+  - detail page: status steps with a one-click "next step" button, call and WhatsApp buttons, the customer's order history, shop-only notes, a printable delivery slip, and previous/next order
+  - cancelling puts the stock back
+- Customers: list with orders and total spent, a detail page (orders, addresses, saved items), reset a forgotten password, block or unblock.
+- Products: tabs (all, visible, hidden, low stock, out of stock), category filter, quick stock update and show/hide from the list, photo upload.
 - Bulk inquiries: notes, quotation amount and status.
 - Kits: create, edit and delete.
 - Analytics: orders, revenue, top products and most-viewed products (7, 30, 90 or 365 days).
@@ -44,6 +51,7 @@ Online shop for a family packaging and plastics shop in Kathmandu. Built by Nexo
   - minimum order and free-delivery limit
   - delivery areas and fees
   - category names
+- Team logins: add another admin (a one-time password is shown once) or remove one.
 - Change password. This logs out every session.
 
 ## 1. One-time database setup (Ubuntu, PostgreSQL 16)
@@ -164,6 +172,8 @@ It asks before deleting; add `--yes` for cron. The minimum is 30 days. Phone num
 - Change it in **Admin > Change password**: at least 12 characters, with letters and numbers.
 - If you forget it: `.venv/bin/python -m scripts.create_admin --reset` prints a new one-time password.
 - After 5 wrong attempts the login is locked for 15 minutes.
+
+Customer passwords: at least 8 characters. After 5 wrong attempts the account is locked for 15 minutes. Resetting or blocking a customer logs them out everywhere.
 
 ## 10. Before going live (checklist)
 
