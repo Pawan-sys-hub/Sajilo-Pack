@@ -2,7 +2,7 @@
 
 1. Checks settings (.env) and the PostgreSQL connection.
 2. Creates the tables if they do not exist.
-3. (Phase 4) Creates the first admin account.
+3. Creates the first admin account (only if there is none yet).
 4. Starts the website at http://127.0.0.1:8000
 """
 
@@ -32,11 +32,14 @@ def main() -> int:
         print("Is PostgreSQL running?  sudo systemctl status postgresql")
         return 1
 
+    from scripts.create_admin import ensure_admin
+
     with db.connect_direct() as conn:
         db.init_schema(conn)
-    print("Tables are ready.")
+        print("Tables are ready.")
+        ensure_admin(conn)
 
-    print("Starting Sajilo Pack at http://127.0.0.1:8000  (press Ctrl+C to stop)")
+    print("Starting Sajilo Pack at http://127.0.0.1:8000  (admin: /admin, press Ctrl+C to stop)")
     uvicorn.run(
         "app.main:app",
         host="127.0.0.1",   # only this laptop can reach it

@@ -38,6 +38,27 @@ PRODUCTS = [
 
 SAMPLE_NOTE = "SAMPLE DATA: replace with the real product description, price and stock."
 
+# SAMPLE delivery areas: the place names are real, the FEES ARE FAKE round numbers.
+AREAS = [
+    # English name, Nepali name (needs review), FAKE fee, sort order
+    ("Kathmandu", "काठमाडौं", 100, 1),
+    ("Lalitpur", "ललितपुर", 100, 2),
+    ("Bhaktapur", "भक्तपुर", 200, 3),
+]
+
+# SAMPLE order rules (fake round numbers): minimum order and free-delivery limit.
+SAMPLE_SETTINGS = {"min_order": "500", "free_delivery_over": "5000"}
+
+# SAMPLE starter kits made from the sample products above: (slug, en, ne, [(product slug, qty)])
+KITS = [
+    ("sample-small-restaurant-kit", "Small restaurant kit (sample)", "सानो रेस्टुरेन्ट किट (नमुना)",
+     [("sample-food-container-500", 2), ("sample-disposable-cup", 2), ("sample-cling-film-roll", 1),
+      ("sample-carry-bag-medium", 2)]),
+    ("sample-home-kitchen-kit", "Home kitchen kit (sample)", "घरको भान्सा किट (नमुना)",
+     [("sample-storage-box", 2), ("sample-kitchen-strainer", 1), ("sample-zip-lock-bag", 1),
+      ("sample-bucket", 1)]),
+]
+
 
 def add_samples(conn) -> None:
     with conn.transaction():
@@ -60,8 +81,36 @@ def add_samples(conn) -> None:
             )
 
 
-def remove_samples(conn) -> int:
+def add_sample_extras(conn) -> None:
+    """Sample delivery areas, order rules and kits (only fills what is empty)."""
     with conn.transaction():
+        if not conn.execute("SELECT 1 FROM delivery_areas LIMIT 1").fetchone():
+            for name_en, name_ne, fee, order in AREAS:
+                conn.execute(
+                    "INSERT INTO delivery_areas (name_en, name_ne, fee, sort_order) VALUES (%s, %s, %s, %s)",
+                    (name_en, name_ne, fee, order))
+        for key, value in SAMPLE_SETTINGS.items():
+            conn.execute("INSERT INTO settings (key, value) VALUES (%s, %s) ON CONFLICT (key) DO NOTHING",
+                         (key, value))
+        for slug, name_en, name_ne, items in KITS:
+            kit = conn.execute(
+                """INSERT INTO kits (slug, name_en, name_ne, description_en) VALUES (%s, %s, %s, %s)
+                   ON CONFLICT (slug) DO NOTHING RETURNING id""",
+                (slug, name_en, name_ne, SAMPLE_NOTE.replace("product", "kit"))).fetchone()
+            if not kit:
+                continue
+            for product_slug, qty in items:
+                conn.execute(
+                    """INSERT INTO kit_items (kit_id, product_id, quantity)
+                       SELECT %s, id, %s FROM products WHERE slug = %s
+                       ON CONFLICT DO NOTHING""", (kit["id"], qty, product_slug))
+
+
+def remove_samples(conn) -> int:
+    """Deletes sample products and sample kits. Delivery areas and order rules
+    stay (edit them in Admin > Settings)."""
+    with conn.transaction():
+        conn.execute("DELETE FROM kits WHERE slug LIKE 'sample-%'")
         return conn.execute("DELETE FROM products WHERE is_sample").rowcount
 
 
@@ -76,8 +125,11 @@ def main() -> int:
             print(f"Removed {remove_samples(conn)} sample products.")
         else:
             add_samples(conn)
-            print(f"Sample data added ({len(PRODUCTS)} products). Remove with: "
-                  "python -m scripts.sample_data --remove")
+            add_sample_extras(conn)
+            print(f"Sample data added: {len(PRODUCTS)} products, {len(KITS)} kits, delivery areas"
+                  " and order rules. ALL prices and fees are FAKE round numbers.")
+            print("Remove sample products and kits with: python -m scripts.sample_data --remove")
+            print("Change delivery fees and order rules in Admin > Settings.")
     return 0
 
 
