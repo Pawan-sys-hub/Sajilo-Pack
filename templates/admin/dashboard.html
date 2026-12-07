@@ -1,29 +1,146 @@
 {% extends "admin/base.html" %}
 {% block title %}Dashboard{% endblock %}
+{% macro delta(change) -%}
+  {% if change is not none %}<span class="delta {{ 'delta-up' if change >= 0 else 'delta-down' }}">{{ '▲' if change >= 0 else '▼' }} {{ change | abs }}%</span>{% endif %}
+{%- endmacro %}
 {% block content %}
-<h1>Dashboard</h1>
-{% if sample_count %}<p class="note note-warn">{{ icon('alert', 18) }} {{ sample_count }} sample products are still in the shop. Replace them with real products before going live (<a href="/admin/products?show=sample">see them</a>).</p>{% endif %}
-<div class="stat-grid">
-  <a class="stat-card stat-teal" href="/admin/orders?status=new"><span>{{ icon('list', 24) }}</span><strong>{{ stats.new_orders }}</strong><small>New orders to confirm</small></a>
-  <a class="stat-card" href="/admin/orders"><span>{{ icon('clock', 24) }}</span><strong>{{ stats.today_orders }}</strong><small>Orders today · {{ stats.today_value | rupees }}</small></a>
-  <a class="stat-card" href="/admin/orders?status=out_for_delivery"><span>{{ icon('truck', 24) }}</span><strong>{{ stats.in_progress }}</strong><small>Confirmed / on the way</small></a>
-  <a class="stat-card stat-amber" href="/admin/inquiries?status=new"><span>{{ icon('inbox', 24) }}</span><strong>{{ stats.pending_inquiries }}</strong><small>Bulk inquiries to call</small></a>
+<div class="adm-head">
+  <div>
+    <h1>Namaste, {{ admin.username }}</h1>
+    <p>Here is what is happening in the shop today, {{ series[-1].day.strftime('%A %d %B') }}.</p>
+  </div>
+  <div class="adm-head-actions">
+    <a class="btn btn-ghost" href="/admin/orders.csv">{{ icon('download', 18) }} Export orders</a>
+    <a class="btn btn-primary" href="/admin/orders?status=new">{{ icon('list', 18) }} Orders to confirm{% if stats.new_orders %} ({{ stats.new_orders }}){% endif %}</a>
+  </div>
 </div>
-<div class="admin-two">
-  <section class="admin-card">
-    <div class="admin-card-head"><h2>Recent orders</h2><a href="/admin/orders">All orders</a></div>
-    {% if recent %}
-    <div class="table-wrap"><table class="data-table">
-      <thead><tr><th>Code</th><th>Customer</th><th class="num">Total</th><th>Status</th></tr></thead>
-      <tbody>{% for o in recent %}<tr><td><a href="/admin/orders/{{ o.id }}">{{ o.code }}</a><br><small class="muted">{{ o.created_at | nepal_date(True) }}</small></td><td>{{ o.customer_name }}</td><td class="num">{{ o.total | rupees }}</td><td><span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span></td></tr>{% endfor %}</tbody>
-    </table></div>
-    {% else %}<p class="muted">No orders yet.</p>{% endif %}
-  </section>
-  <section class="admin-card">
-    <div class="admin-card-head"><h2>{{ icon('alert', 20) }} Low stock</h2><a href="/admin/products?show=low">All low stock</a></div>
-    {% if low_stock %}
-    <ul class="low-list">{% for p in low_stock %}<li><a href="/admin/products/{{ p.id }}">{{ p.name_en }}</a><span class="badge {{ 'badge-out' if p.stock_qty == 0 else 'badge-low' }}">{{ p.stock_qty }} {{ p.unit }} left</span></li>{% endfor %}</ul>
-    {% else %}<p class="muted">Everything is above its low-stock level.</p>{% endif %}
-  </section>
+
+{% if setup_done < setup | length %}
+<section class="a-card setup">
+  <div class="a-card-head"><h2>{{ icon('sparkle', 18) }} Getting the shop ready</h2><span class="muted small">{{ setup_done }} of {{ setup | length }} done</span></div>
+  <progress max="{{ setup | length }}" value="{{ setup_done }}">{{ setup_done }} of {{ setup | length }}</progress>
+  <ul class="setup-list">
+    {% for label, done, href in setup %}
+    <li class="{{ 'setup-done' if done }}"><a href="{{ href }}"><span class="setup-dot">{% if done %}{{ icon('check', 14) }}{% endif %}</span><span>{{ label }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% if sample_count %}<p class="muted small">{{ sample_count }} sample products with fake prices are still visible in the shop.</p>{% endif %}
+</section>
+<div class="spacer-1"></div>
+{% endif %}
+
+<div class="kpis">
+  <a class="kpi {{ 'kpi-hot' if stats.new_orders }}" href="/admin/orders?status=new">
+    <span class="kpi-icon kpi-blue">{{ icon('bell', 20) }}</span>
+    <span class="kpi-label">New orders to confirm</span>
+    <span class="kpi-value">{{ stats.new_orders }}</span>
+    <span class="kpi-foot">{{ stats.in_progress }} confirmed or on the way</span>
+  </a>
+  <div class="kpi">
+    <span class="kpi-icon">{{ icon('cash', 20) }}</span>
+    <span class="kpi-label">Sales today</span>
+    <span class="kpi-value">{{ stats.today_value | rupees }}</span>
+    <span class="kpi-foot">{{ stats.today_orders }} orders {{ delta(stats.today_change) }}{% if stats.today_change is not none %} vs yesterday{% endif %}</span>
+  </div>
+  <div class="kpi kpi-violet">
+    <span class="kpi-icon">{{ icon('trend', 20) }}</span>
+    <span class="kpi-label">Last 30 days</span>
+    <span class="kpi-value">{{ stats.month_value | rupees }}</span>
+    <span class="kpi-foot">{{ stats.month_orders }} orders · avg {{ stats.average | rupees }} {{ delta(stats.month_change) }}</span>
+  </div>
+  <a class="kpi kpi-amber" href="/admin/customers">
+    <span class="kpi-icon">{{ icon('users', 20) }}</span>
+    <span class="kpi-label">Customers</span>
+    <span class="kpi-value">{{ stats.customers }}</span>
+    <span class="kpi-foot">+{{ stats.new_customers }} new this week</span>
+  </a>
+</div>
+
+<div class="a-grid a-grid-main">
+  <div class="a-stack">
+    <section class="a-card">
+      <div class="a-card-head"><h2>Sales, last 14 days</h2><a href="/admin/analytics">Full analytics →</a></div>
+      {% set w = 700 %}{% set h = 180 %}{% set left = 0 %}{% set bw = w / (series | length) %}
+      <svg class="chart" viewBox="0 0 {{ w }} {{ h + 26 }}" role="img" aria-label="Sales per day for the last 14 days. Highest day: {{ series_max | rupees }}.">
+        {% for g in (0.25, 0.5, 0.75, 1) %}<line class="grid" x1="0" x2="{{ w }}" y1="{{ (h - g * (h - 12)) | round(1) }}" y2="{{ (h - g * (h - 12)) | round(1) }}"/>{% endfor %}
+        {% for d in series %}
+          {% set bh = (d.value / series_max * (h - 12)) if d.value else 0 %}
+          <rect class="{{ 'bar-today' if loop.last else 'bar' }}" x="{{ (loop.index0 * bw + bw * 0.18) | round(1) }}" y="{{ (h - bh) | round(1) }}" width="{{ (bw * 0.64) | round(1) }}" height="{{ [bh, 0] | max | round(1) }}" rx="4"><title>{{ d.day.strftime('%d %b') }}: {{ d.value | rupees }} · {{ d.orders }} orders</title></rect>
+          {% if loop.index0 % 2 == 0 or loop.last %}<text x="{{ (loop.index0 * bw + bw / 2) | round(1) }}" y="{{ h + 18 }}" text-anchor="middle">{{ d.day.strftime('%d %b') }}</text>{% endif %}
+        {% endfor %}
+      </svg>
+      <div class="chart-legend"><span><i></i> Sales per day</span><span><i class="today"></i> Today</span><span>Best day: {{ series_max | rupees if series_max > 1 else 'no sales yet' }}</span></div>
+    </section>
+
+    <section class="a-card a-card-flush">
+      <div class="a-card-head"><h2>Latest orders</h2><a href="/admin/orders">All orders →</a></div>
+      {% if recent %}
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Order</th><th>Customer</th><th>Area</th><th class="num">Total</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for o in recent %}
+          <tr>
+            <td class="nowrap"><a class="code-link" href="/admin/orders/{{ o.id }}">{{ o.code }}</a><br><small class="muted">{{ o.created_at | nepal_date(True) }}</small></td>
+            <td><div class="cell-main"><span><strong>{{ o.customer_name }}</strong><small>{{ o.phone }} · {{ o.item_count }} items</small></span></div></td>
+            <td>{{ o.delivery_area_name }}</td>
+            <td class="num"><strong>{{ o.total | rupees }}</strong></td>
+            <td><span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="a-empty">{{ icon('list', 32) }}<p>No orders yet. They will appear here as soon as customers order.</p></div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="a-stack">
+    <section class="a-card">
+      <div class="a-card-head"><h2>{{ icon('alert', 18) }} Stock alerts</h2><a href="/admin/products?show=low">See all →</a></div>
+      <div class="kpis kpis-inline">
+        <a class="kpi kpi-red" href="/admin/products?show=out"><span class="kpi-label">Out of stock</span><span class="kpi-value">{{ stats.out_of_stock }}</span></a>
+        <a class="kpi kpi-amber" href="/admin/products?show=low"><span class="kpi-label">Running low</span><span class="kpi-value">{{ stats.low_stock }}</span></a>
+      </div>
+      {% if low_stock %}
+      <ul class="a-list">
+        {% for p in low_stock %}
+        <li><img class="thumb" src="{{ product_image(p) }}" alt="" width="44" height="44" loading="lazy">
+          <span class="grow"><a href="/admin/products/{{ p.id }}">{{ p.name_en }}</a><small>Alert at {{ p.low_stock_threshold }} {{ p.unit }}</small></span>
+          <span class="stock-num {{ 'stock-out' if p.stock_qty == 0 else 'stock-low' }}">{{ p.stock_qty }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="a-empty">{{ icon('check-circle', 28) }}<p>All products are well stocked.</p></div>
+      {% endif %}
+    </section>
+
+    <section class="a-card">
+      <div class="a-card-head"><h2>Best sellers (30 days)</h2></div>
+      {% if top %}
+        {% for r in top %}
+        <div class="bar-row"><div class="bar-row-top"><span>{{ r.product_name }}</span><span class="muted">{{ r.qty }} sold · {{ r.value | rupees }}</span></div>
+          <meter min="0" max="{{ top_max }}" value="{{ r.value }}">{{ r.value }}</meter></div>
+        {% endfor %}
+      {% else %}
+      <div class="a-empty">{{ icon('chart', 28) }}<p>No sales in the last 30 days yet.</p></div>
+      {% endif %}
+    </section>
+
+    <section class="a-card">
+      <div class="a-card-head"><h2>Bulk inquiries to call</h2><a href="/admin/inquiries?status=new">All →</a></div>
+      {% if inquiries %}
+      <ul class="a-list">
+        {% for i in inquiries %}
+        <li><span class="kpi-icon kpi-amber">{{ icon('phone', 18) }}</span>
+          <span class="grow"><a href="/admin/inquiries/{{ i.id }}">{{ i.name }}{% if i.business_name %} · {{ i.business_name }}{% endif %}</a><small>{{ i.needs[:60] }}{% if i.needs | length > 60 %}…{% endif %}</small></span>
+          <small class="nowrap">{{ i.created_at | nepal_date }}</small></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="a-empty">{{ icon('inbox', 28) }}<p>No new inquiries waiting.</p></div>
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

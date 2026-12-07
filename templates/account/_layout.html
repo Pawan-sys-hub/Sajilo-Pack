@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{# Shared layout for "My account" pages: side menu + content. #}
+{% block content %}
+<div class="container section-tight">
+  <div class="account-layout">
+    <aside class="account-side" aria-label="{{ t('account.menu') }}">
+      <div class="account-profile">
+        <span class="account-avatar" aria-hidden="true">{{ customer.name[:1] | upper }}</span>
+        <span><strong>{{ customer.name }}</strong><small>{{ customer.phone }}</small></span>
+      </div>
+      <nav class="account-nav">
+        {% set items = [('overview', '/account', 'home', 'account.nav_overview'), ('orders', '/account/orders', 'list', 'account.nav_orders'),
+                        ('addresses', '/account/addresses', 'map', 'account.nav_addresses'), ('saved', '/account/saved', 'heart', 'account.nav_saved'),
+                        ('profile', '/account/profile', 'user', 'account.nav_profile')] %}
+        {% for key, href, ic, label in items %}
+        <a href="{{ href }}" {% if section == key %}aria-current="page"{% endif %}>{{ icon(ic, 20) }} {{ t(label) }}</a>
+        {% endfor %}
+        <form method="post" action="/account/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit">{{ icon('logout', 20) }} {{ t('account.logout') }}</button>
+        </form>
+      </nav>
+    </aside>
+    <div class="account-main">
+      {% block account %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

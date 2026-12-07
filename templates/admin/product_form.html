@@ -2,62 +2,80 @@
 {% block title %}{{ 'Edit product' if product else 'New product' }}{% endblock %}
 {% macro err(name) %}{% if errors[name] %}<p class="field-error">{{ icon('alert', 14) }} {{ errors[name] }}</p>{% endif %}{% endmacro %}
 {% block content %}
-<div class="admin-head">
-  <h1>{{ 'Edit: ' ~ product.name_en if product else 'New product' }}</h1>
-  {% if product and product.is_visible %}<a class="btn btn-ghost" href="/products/{{ product.slug }}" target="_blank">{{ icon('eye', 18) }} View in shop</a>{% endif %}
+<a class="adm-crumb" href="/admin/products">{{ icon('arrow-left', 16) }} All products</a>
+<div class="adm-head">
+  <div>
+    <div class="adm-title-row"><h1>{{ product.name_en if product else 'New product' }}</h1>
+      {% if product %}<span class="tag {{ 'tag-green' if product.is_visible else '' }}">{{ 'Visible in shop' if product.is_visible else 'Hidden' }}</span>{% endif %}</div>
+    <p>{% if product %}Last changed {{ product.updated_at | nepal_date(True) }} · price set {{ product.price_updated_at | nepal_date }}{% else %}Fill in the details customers need to choose and order.{% endif %}</p>
+  </div>
+  {% if product and product.is_visible %}<div class="adm-head-actions"><a class="btn btn-ghost" href="/products/{{ product.slug }}" target="_blank">{{ icon('external', 18) }} View in shop</a></div>{% endif %}
 </div>
 {% if errors %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} Please fix the marked fields.</p>{% endif %}
-<form method="post" enctype="multipart/form-data" action="{{ '/admin/products/' ~ product.id if product else '/admin/products/new' }}" class="admin-form">
+
+<form method="post" enctype="multipart/form-data" action="{{ '/admin/products/' ~ product.id if product else '/admin/products/new' }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <div class="admin-form-grid">
-    <section class="admin-card">
-      <h2>Basic details</h2>
-      <div class="field"><label for="name_en">Name (English) *</label><input id="name_en" name="name_en" maxlength="120" required value="{{ values.name_en or '' }}">{{ err('name_en') }}</div>
-      <div class="field"><label for="name_ne">Name (Nepali)</label><input id="name_ne" name="name_ne" maxlength="120" lang="ne" value="{{ values.name_ne or '' }}"></div>
-      <div class="field"><label for="slug">Web address (slug)</label><input id="slug" name="slug" maxlength="80" value="{{ values.slug or '' }}" aria-describedby="slug-hint"><p class="hint" id="slug-hint">Leave empty to make one from the name. Letters, numbers and dashes.</p></div>
-      <div class="field"><label for="category_id">Category *</label>
-        <select id="category_id" name="category_id">{% for c in categories %}<option value="{{ c.id }}" {% if values.category_id == c.id %}selected{% endif %}>{{ c.name_en }}</option>{% endfor %}</select>{{ err('category_id') }}</div>
-      <fieldset class="field"><legend>Use (for filters)</legend>
-        <div class="chip-radios">{% for u in uses %}<label class="chip-radio"><input type="checkbox" name="uses" value="{{ u }}" {% if u in (values.uses or []) %}checked{% endif %}><span>{{ t('use.' ~ u) }}</span></label>{% endfor %}</div></fieldset>
-      <div class="field-row">
-        <div class="field"><label for="size">Size</label><input id="size" name="size" maxlength="80" value="{{ values.size or '' }}"></div>
-        <div class="field"><label for="material">Material</label><input id="material" name="material" maxlength="80" value="{{ values.material or '' }}"></div>
-      </div>
-      <div class="field"><label for="description_en">Description (English)</label><textarea id="description_en" name="description_en" rows="4" maxlength="2000">{{ values.description_en or '' }}</textarea></div>
-      <div class="field"><label for="description_ne">Description (Nepali)</label><textarea id="description_ne" name="description_ne" rows="4" maxlength="2000" lang="ne">{{ values.description_ne or '' }}</textarea></div>
-    </section>
-    <div>
-      <section class="admin-card">
-        <h2>Price and stock</h2>
+  <div class="a-grid a-grid-side">
+    <div class="a-stack">
+      <section class="a-card">
+        <div class="form-section-title"><span class="kpi-icon">{{ icon('tag', 18) }}</span><h2>Basic details</h2></div>
         <div class="field-row">
-          <div class="field"><label for="price">Price (Rs, whole rupees) *</label><input id="price" name="price" type="number" min="0" step="1" inputmode="numeric" required value="{{ values.price if values.price is not none and values.price >= 0 else '' }}">{{ err('price') }}</div>
-          <div class="field"><label for="unit">Unit *</label><input id="unit" name="unit" maxlength="40" value="{{ values.unit or 'piece' }}" placeholder="piece, pack, roll, kg"></div>
+          <div class="field"><label for="name_en">Name (English) *</label><input id="name_en" name="name_en" maxlength="120" required value="{{ values.name_en or '' }}">{{ err('name_en') }}</div>
+          <div class="field"><label for="name_ne">Name (Nepali)</label><input id="name_ne" name="name_ne" maxlength="120" lang="ne" value="{{ values.name_ne or '' }}"></div>
         </div>
         <div class="field-row">
-          <div class="field"><label for="stock_qty">Stock *</label><input id="stock_qty" name="stock_qty" type="number" min="0" step="1" inputmode="numeric" value="{{ values.stock_qty if values.stock_qty is not none and values.stock_qty >= 0 else '' }}">{{ err('stock_qty') }}</div>
-          <div class="field"><label for="low_stock_threshold">Low-stock alert at</label><input id="low_stock_threshold" name="low_stock_threshold" type="number" min="0" step="1" value="{{ values.low_stock_threshold if values.low_stock_threshold is not none and values.low_stock_threshold >= 0 else 5 }}">{{ err('low_stock_threshold') }}</div>
+          <div class="field"><label for="category_id">Category *</label>
+            <select id="category_id" name="category_id">{% for c in categories %}<option value="{{ c.id }}" {% if values.category_id == c.id %}selected{% endif %}>{{ c.name_en }}</option>{% endfor %}</select>{{ err('category_id') }}</div>
+          <div class="field"><label for="slug">Web address</label><input id="slug" name="slug" maxlength="80" value="{{ values.slug or '' }}" placeholder="made from the name" aria-describedby="slug-hint"><p class="hint" id="slug-hint">/products/<strong>{{ values.slug or 'name-of-product' }}</strong></p></div>
         </div>
-        <div class="field"><label for="min_qty">Minimum order quantity *</label><input id="min_qty" name="min_qty" type="number" min="1" step="1" value="{{ values.min_qty if values.min_qty is not none and values.min_qty >= 1 else 1 }}">{{ err('min_qty') }}</div>
-        {% if product %}<p class="muted small">Price last changed: {{ product.price_updated_at | nepal_date }}</p>{% endif %}
+        <fieldset class="field"><legend>Good for (used in the shop filters)</legend>
+          <div class="chip-radios">{% for u in uses %}<label class="chip-radio"><input type="checkbox" name="uses" value="{{ u }}" {% if u in (values.uses or []) %}checked{% endif %}><span>{{ t('use.' ~ u) }}</span></label>{% endfor %}</div></fieldset>
+        <div class="field-row">
+          <div class="field"><label for="size">Size</label><input id="size" name="size" maxlength="80" placeholder="e.g. 500 ml, Medium, 12 x 16 in" value="{{ values.size or '' }}"></div>
+          <div class="field"><label for="material">Material</label><input id="material" name="material" maxlength="80" placeholder="e.g. PP plastic, food grade" value="{{ values.material or '' }}"></div>
+        </div>
       </section>
-      <section class="admin-card">
-        <h2>Photo</h2>
-        {% if product and product.image_path %}
-          <img class="admin-photo" src="{{ product_image(product) }}" alt="Current photo" width="200" height="200">
-          <label class="check"><input type="checkbox" name="remove_photo"> Remove this photo</label>
-        {% endif %}
-        <div class="field"><label for="photo">{{ 'Replace photo' if product and product.image_path else 'Upload photo' }}</label>
-          <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
-          <p class="hint" id="photo-hint">JPG, PNG or WebP, up to 5 MB. It is checked, resized and cleaned automatically.</p>{{ err('photo') }}</div>
+      <section class="a-card">
+        <div class="form-section-title"><span class="kpi-icon kpi-violet">{{ icon('note', 18) }}</span><h2>Description</h2></div>
+        <div class="field"><label for="description_en">English</label><textarea id="description_en" name="description_en" rows="4" maxlength="2000" placeholder="What is it, what is it for, how many in a pack?">{{ values.description_en or '' }}</textarea></div>
+        <div class="field"><label for="description_ne">Nepali</label><textarea id="description_ne" name="description_ne" rows="4" maxlength="2000" lang="ne">{{ values.description_ne or '' }}</textarea></div>
       </section>
-      <section class="admin-card">
-        <h2>Visibility</h2>
-        <label class="check"><input type="checkbox" name="is_visible" {% if values.is_visible %}checked{% endif %}> Show in the shop</label>
-        <label class="check"><input type="checkbox" name="bulk_only" {% if values.bulk_only %}checked{% endif %}> Bulk only (customers ask for a quotation)</label>
-        <label class="check"><input type="checkbox" name="is_sample" {% if values.is_sample %}checked{% endif %}> This is sample data (shows a "Sample" badge)</label>
-      </section>
-      <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('check', 20) }} Save product</button>
     </div>
+
+    <div class="a-stack">
+      <section class="a-card">
+        <div class="form-section-title"><span class="kpi-icon kpi-green">{{ icon('cash', 18) }}</span><h2>Price and stock</h2></div>
+        <div class="field-row">
+          <div class="field"><label for="price">Price (Rs) *</label><input id="price" name="price" type="number" min="0" step="1" inputmode="numeric" required value="{{ values.price if values.price is not none and values.price >= 0 else '' }}">{{ err('price') }}</div>
+          <div class="field"><label for="unit">Per *</label><input id="unit" name="unit" maxlength="40" value="{{ values.unit or 'piece' }}" placeholder="piece, pack, roll"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="stock_qty">In stock *</label><input id="stock_qty" name="stock_qty" type="number" min="0" step="1" inputmode="numeric" value="{{ values.stock_qty if values.stock_qty is not none and values.stock_qty >= 0 else '' }}">{{ err('stock_qty') }}</div>
+          <div class="field"><label for="low_stock_threshold">Alert when below</label><input id="low_stock_threshold" name="low_stock_threshold" type="number" min="0" step="1" value="{{ values.low_stock_threshold if values.low_stock_threshold is not none and values.low_stock_threshold >= 0 else 5 }}">{{ err('low_stock_threshold') }}</div>
+        </div>
+        <div class="field"><label for="min_qty">Minimum per order *</label><input id="min_qty" name="min_qty" type="number" min="1" step="1" value="{{ values.min_qty if values.min_qty is not none and values.min_qty >= 1 else 1 }}">{{ err('min_qty') }}</div>
+      </section>
+      <section class="a-card">
+        <div class="form-section-title"><span class="kpi-icon kpi-blue">{{ icon('image', 18) }}</span><h2>Photo</h2></div>
+        <div class="photo-box">
+          <img src="{{ product_image(product, small=False) if product else '/static/img/placeholder.svg' }}" alt="{{ 'Current photo' if product and product.image_path else 'No photo yet' }}" width="240" height="240">
+          {% if product and product.image_path %}<label class="check"><input type="checkbox" name="remove_photo"> Remove this photo</label>{% endif %}
+          <div class="field"><label for="photo">{{ 'Replace photo' if product and product.image_path else 'Upload photo' }}</label>
+            <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
+            <p class="hint" id="photo-hint">JPG, PNG or WebP up to 5 MB. Square, on a plain background, looks best. It is resized and cleaned automatically.</p>{{ err('photo') }}</div>
+        </div>
+      </section>
+      <section class="a-card">
+        <div class="form-section-title"><span class="kpi-icon kpi-amber">{{ icon('eye', 18) }}</span><h2>In the shop</h2></div>
+        <label class="switch-row"><input type="checkbox" name="is_visible" {% if values.is_visible %}checked{% endif %}><span><strong>Show in the shop</strong><small>Untick to hide it without deleting.</small></span></label>
+        <label class="switch-row"><input type="checkbox" name="bulk_only" {% if values.bulk_only %}checked{% endif %}><span><strong>Bulk only</strong><small>Customers ask for a quotation instead of ordering.</small></span></label>
+        <label class="switch-row"><input type="checkbox" name="is_sample" {% if values.is_sample %}checked{% endif %}><span><strong>Sample data</strong><small>Shows a "Sample" badge. Untick for real products.</small></span></label>
+      </section>
+    </div>
+  </div>
+  <div class="sticky-save">
+    <a class="btn btn-ghost" href="/admin/products">Cancel</a>
+    <button type="submit" class="btn btn-primary">{{ icon('check', 18) }} {{ 'Save changes' if product else 'Add product' }}</button>
   </div>
 </form>
 {% endblock %}

@@ -1,26 +1,60 @@
 {% extends "admin/base.html" %}
 {% block title %}Orders{% endblock %}
 {% block content %}
-<div class="admin-head"><h1>Orders</h1>
-  <a class="btn btn-ghost" href="{{ url_with('/admin/orders.csv', filters) }}">{{ icon('list', 18) }} Download CSV</a></div>
-<form class="admin-filters" method="get">
-  <label for="q" class="visually-hidden">Search</label>
-  <input id="q" name="q" type="search" value="{{ filters.q }}" placeholder="Code, name or phone">
-  <label for="status" class="visually-hidden">Status</label>
-  <select id="status" name="status"><option value="">All statuses</option>
-    {% for s in statuses %}<option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ t('order_status.' ~ s) }}</option>{% endfor %}</select>
+<div class="adm-head">
+  <div><h1>Orders</h1><p>Confirm new orders by phone, then move them along until they are delivered.</p></div>
+  <div class="adm-head-actions"><a class="btn btn-ghost" href="{{ url_with('/admin/orders.csv', filters) }}">{{ icon('download', 18) }} Download CSV</a></div>
+</div>
+
+<nav class="a-tabs" aria-label="Filter by status">
+  <a href="{{ url_with('/admin/orders', filters, status='') }}" {% if not filters.status %}aria-current="page"{% endif %}>All <span class="n">{{ counts.all }}</span></a>
+  {% for s in statuses %}
+  <a href="{{ url_with('/admin/orders', filters, status=s) }}" {% if filters.status == s %}aria-current="page"{% endif %}>{{ t('order_status.' ~ s) }}
+    <span class="n {{ 'n-hot' if s == 'new' and counts[s] }}">{{ counts[s] }}</span></a>
+  {% endfor %}
+</nav>
+
+<form class="toolbar" method="get">
+  <input type="hidden" name="status" value="{{ filters.status }}">
+  <label class="visually-hidden" for="q">Search orders</label>
+  <input id="q" name="q" type="search" value="{{ filters.q }}" placeholder="Order code, customer name or phone">
   <label for="date_from">From</label><input id="date_from" name="date_from" type="date" value="{{ filters.date_from }}">
   <label for="date_to">To</label><input id="date_to" name="date_to" type="date" value="{{ filters.date_to }}">
-  <button class="btn btn-ghost" type="submit">Filter</button>
+  <button class="btn btn-ghost" type="submit">{{ icon('filter', 16) }} Apply</button>
+  {% if filters.q or filters.date_from or filters.date_to %}<a class="btn btn-small" href="{{ url_with('/admin/orders', {'status': filters.status}) }}">Clear</a>{% endif %}
+  <span class="toolbar-summary">{{ orders | length }} orders · {{ total_value | rupees }}</span>
 </form>
-<div class="table-wrap"><table class="data-table">
-  <thead><tr><th>Code</th><th>Date</th><th>Customer</th><th>Area</th><th class="num">Total</th><th>Status</th></tr></thead>
-  <tbody>
-  {% for o in orders %}
-  <tr><td><a href="/admin/orders/{{ o.id }}">{{ o.code }}</a></td><td>{{ o.created_at | nepal_date(True) }}</td>
-      <td>{{ o.customer_name }}<br><small class="muted">{{ o.phone }}</small></td><td>{{ o.delivery_area_name }}</td>
-      <td class="num">{{ o.total | rupees }}</td><td><span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span></td></tr>
-  {% else %}<tr><td colspan="6" class="muted">No orders match.</td></tr>{% endfor %}
-  </tbody>
-</table></div>
+
+<section class="a-card a-card-flush">
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Order</th><th>Customer</th><th>Area</th><th class="num">Items</th><th class="num">Total</th><th>Status</th><th class="actions">Next step</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td class="nowrap"><a class="code-link" href="/admin/orders/{{ o.id }}">{{ o.code }}</a><br><small class="muted">{{ o.created_at | nepal_date(True) }}</small></td>
+        <td><div class="cell-main"><span>
+          {% if o.customer_id %}<a href="/admin/customers/{{ o.customer_id }}">{{ o.customer_name }}</a>{% else %}<strong>{{ o.customer_name }}</strong>{% endif %}
+          <small><a href="tel:{{ o.phone }}">{{ o.phone }}</a></small></span></div></td>
+        <td>{{ o.delivery_area_name }}</td>
+        <td class="num">{{ o.item_count }}</td>
+        <td class="num"><strong>{{ o.total | rupees }}</strong></td>
+        <td><span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span></td>
+        <td class="actions">
+          {% if next_status[o.status] %}
+          <form method="post" action="/admin/orders/{{ o.id }}/status">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="status" value="{{ next_status[o.status] }}">
+            <input type="hidden" name="next" value="{{ current_full_path }}">
+            <button type="submit" class="btn btn-small {{ 'btn-primary' if o.status == 'new' else 'btn-soft' }}">{{ next_label[o.status] }}</button>
+          </form>
+          {% endif %}
+          <a class="icon-btn" href="/admin/orders/{{ o.id }}" title="Open order">{{ icon('chevron-right', 18) }}<span class="visually-hidden">Open {{ o.code }}</span></a>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="tbl-empty">{{ icon('list', 32) }}No orders match these filters.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% endblock %}

@@ -5,38 +5,68 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>{% block title %}Admin{% endblock %} | Sajilo Pack admin</title>
+  <title>{% block title %}Admin{% endblock %} · Sajilo Pack admin</title>
   <link rel="icon" href="{{ LOGO_URL }}" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/main.css">
+  <link rel="stylesheet" href="/static/css/admin.css">
   <script src="/static/js/main.js" defer></script>
 </head>
-<body class="admin-body">
+<body class="adm">
   <a class="skip-link" href="#main">Skip to main content</a>
-  {% set nav = [
-    ('/admin', 'grid', 'Dashboard'), ('/admin/orders', 'list', 'Orders'), ('/admin/inquiries', 'inbox', 'Bulk inquiries'),
-    ('/admin/products', 'tag', 'Products'), ('/admin/kits', 'box', 'Starter kits'), ('/admin/analytics', 'chart', 'Analytics'),
-    ('/admin/settings', 'settings', 'Settings'), ('/admin/password', 'lock', 'Password') ] %}
-  <div class="admin-shell">
-    <aside class="admin-sidebar">
-      <a class="brand brand-light" href="/admin"><img src="{{ LOGO_URL }}" alt="" width="36" height="36"><span class="brand-name">Admin</span></a>
-      <details class="admin-menu" open>
-        <summary class="admin-menu-toggle">{{ icon('menu', 20) }} Menu</summary>
-        <nav aria-label="Admin">
-          {% for href, ic, label in nav %}
-          <a href="{{ href }}" {% if current_path == href or (href != '/admin' and current_path.startswith(href)) %}aria-current="page"{% endif %}>{{ icon(ic, 20) }} {{ label }}</a>
-          {% endfor %}
-          <a href="/" target="_blank">{{ icon('eye', 20) }} View shop</a>
-          <form method="post" action="/admin/logout">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit">{{ icon('logout', 20) }} Log out ({{ admin.username }})</button>
-          </form>
-        </nav>
-      </details>
+  {% set badges = admin_badges() %}
+  {% macro nav_link(href, ic, label, count=0, exact=False) -%}
+    {% set active = current_path == href if exact else current_path.startswith(href) %}
+    <a href="{{ href }}" {% if active %}aria-current="page"{% endif %}>{{ icon(ic, 19) }} {{ label }}{% if count %}<span class="adm-count">{{ count }}</span>{% endif %}</a>
+  {%- endmacro %}
+  <div class="adm-shell">
+    <aside class="adm-side" id="adm-side" aria-label="Admin menu">
+      <a class="adm-brand" href="/admin"><img src="{{ LOGO_URL }}" alt="" width="38" height="38">
+        <span><strong>Sajilo Pack</strong><small>Shop admin</small></span></a>
+      <nav class="adm-nav">
+        {{ nav_link('/admin', 'grid', 'Dashboard', exact=True) }}
+        <p class="adm-nav-label">Sales</p>
+        {{ nav_link('/admin/orders', 'list', 'Orders', badges.orders) }}
+        {{ nav_link('/admin/customers', 'users', 'Customers') }}
+        {{ nav_link('/admin/inquiries', 'inbox', 'Bulk inquiries', badges.inquiries) }}
+        <p class="adm-nav-label">Catalog</p>
+        {{ nav_link('/admin/products', 'tag', 'Products', badges.low_stock) }}
+        {{ nav_link('/admin/kits', 'box', 'Starter kits') }}
+        <p class="adm-nav-label">Insights</p>
+        {{ nav_link('/admin/analytics', 'chart', 'Analytics') }}
+        <p class="adm-nav-label">Setup</p>
+        {{ nav_link('/admin/settings', 'settings', 'Shop settings') }}
+        {{ nav_link('/admin/team', 'key', 'Team logins') }}
+        {{ nav_link('/admin/password', 'lock', 'My password') }}
+      </nav>
+      <div class="adm-side-foot">
+        <span class="adm-avatar">{{ admin.username[:1] }}</span>
+        <span class="adm-user"><strong>{{ admin.username }}</strong><small>Admin</small></span>
+        <form method="post" action="/admin/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" title="Log out">{{ icon('logout', 18) }}<span class="visually-hidden">Log out</span></button>
+        </form>
+      </div>
     </aside>
-    <main id="main" class="admin-main" tabindex="-1">
-      {% include "partials/flash.html" %}
-      {% block content %}{% endblock %}
-    </main>
+
+    <div class="adm-main">
+      <header class="adm-top">
+        {# A link to #adm-side opens the menu even without JavaScript (CSS :target). #}
+        <a href="#adm-side" class="adm-menu-btn" data-adm-menu aria-controls="adm-side" aria-expanded="false">{{ icon('menu', 22) }}<span class="visually-hidden">Menu</span></a>
+        <form class="adm-search" action="/admin/search" method="get" role="search">
+          {{ icon('search', 18) }}
+          <label class="visually-hidden" for="adm-q">Search orders, customers and products</label>
+          <input id="adm-q" name="q" type="search" placeholder="Search orders, customers, products…" value="{{ request.query_params.get('q', '') if current_path == '/admin/search' else '' }}" autocomplete="off">
+        </form>
+        <div class="adm-top-actions">
+          <a class="adm-top-link" href="/admin/products/new">{{ icon('plus', 18) }} Product</a>
+          <a class="adm-top-link" href="/" target="_blank" rel="noopener">{{ icon('external', 18) }} View shop</a>
+        </div>
+      </header>
+      <main id="main" class="adm-content" tabindex="-1">
+        {% include "partials/flash.html" %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
   </div>
 </body>
 </html>

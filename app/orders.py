@@ -56,10 +56,11 @@ def place(conn, customer: dict, raw_cart: dict[int, int], area: dict, min_order:
                 break
         order = conn.execute(
             """INSERT INTO orders (code, customer_name, phone, address, landmark,
-                   delivery_area_id, delivery_area_name, note, subtotal, delivery_fee, total)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                   delivery_area_id, delivery_area_name, note, subtotal, delivery_fee, total, customer_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (code, customer["name"], customer["phone"], customer["address"], customer["landmark"],
-             area["id"], area["name_en"], customer["note"], subtotal, fee, subtotal + fee),
+             area["id"], area["name_en"], customer["note"], subtotal, fee, subtotal + fee,
+             customer.get("customer_id")),
         ).fetchone()
 
         for p, qty in items:
@@ -126,6 +127,20 @@ def change_status(conn, order_id: int, new_status: str) -> bool:
             "UPDATE orders SET status = %s, updated_at = now() WHERE id = %s",
             (new_status, order_id),
         )
+    return True
+
+
+def cancel_by_customer(conn, order_id: int, customer_id: int) -> bool:
+    """A customer may cancel their own order only while it is still 'new'
+    (before the shop confirmed it). Stock goes back."""
+    with conn.transaction():
+        order = conn.execute(
+            "SELECT status FROM orders WHERE id = %s AND customer_id = %s FOR UPDATE",
+            (order_id, customer_id)).fetchone()
+        if not order or order["status"] != "new":
+            return False
+        change_status(conn, order_id, "cancelled")
+        conn.execute("UPDATE orders SET cancelled_by_customer = TRUE WHERE id = %s", (order_id,))
     return True
 
 

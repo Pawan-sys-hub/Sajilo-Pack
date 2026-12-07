@@ -2,7 +2,7 @@
 
 import logging
 from contextlib import asynccontextmanager
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -12,10 +12,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import db
+from app.accounts import CustomerRequired
 from app.auth import AdminRequired
 from app.config import BASE_DIR, check_secret_key, settings
 from app.i18n import LANG_COOKIE, current_lang, pick_lang
-from app.routes import admin, public, shop
+from app.routes import account, admin, public, shop
 from app.templating import templates
 
 log = logging.getLogger("sajilopack")
@@ -45,7 +46,7 @@ SECURITY_HEADERS = {
 }
 
 # Pages with personal data or admin content must never be cached.
-PRIVATE_PREFIXES = ("/admin", "/cart", "/checkout", "/order", "/bulk")
+PRIVATE_PREFIXES = ("/admin", "/cart", "/checkout", "/order", "/bulk", "/account", "/saved")
 MAX_BODY_BYTES = 6 * 1024 * 1024  # biggest allowed request (photo upload + form)
 UNSAFE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
@@ -121,6 +122,7 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(public.router)
 app.include_router(shop.router)
+app.include_router(account.router)
 app.include_router(admin.router)
 
 
@@ -129,6 +131,13 @@ app.include_router(admin.router)
 @app.exception_handler(AdminRequired)
 async def admin_required(request: Request, exc: AdminRequired):
     return RedirectResponse("/admin/login", status_code=303)
+
+
+@app.exception_handler(CustomerRequired)
+async def customer_required(request: Request, exc: CustomerRequired):
+    if exc.change_password:
+        return RedirectResponse("/account/password", status_code=303)
+    return RedirectResponse("/account/login?next=" + quote(exc.next_path, safe="/"), status_code=303)
 
 
 @app.exception_handler(RequestValidationError)

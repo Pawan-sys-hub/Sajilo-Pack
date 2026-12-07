@@ -1,0 +1,17 @@
+{% extends "account/_auth_layout.html" %}
+{% block title %}{{ t('account.forgot_title') }} | {{ t('site.name') }}{% endblock %}
+{% block form %}
+<span class="card-icon">{{ icon('key', 28) }}</span>
+<h1>{{ t('account.forgot_title') }}</h1>
+<p>{{ t('account.forgot_text') }}</p>
+<ol class="plain-steps">
+  <li>{{ t('account.forgot_step1') }}</li>
+  <li>{{ t('account.forgot_step2') }}</li>
+  <li>{{ t('account.forgot_step3') }}</li>
+</ol>
+<div class="button-col">
+  {% if shop.whatsapp_number %}<a class="btn btn-whatsapp btn-lg" href="{{ whatsapp_link(shop.whatsapp_number, t('account.forgot_wa')) }}" rel="noopener" target="_blank">{{ icon('chat', 20) }} {{ t('footer.whatsapp') }}</a>{% endif %}
+  {% if shop.shop_phone %}<a class="btn btn-ghost btn-lg" href="tel:{{ shop.shop_phone }}">{{ icon('phone', 20) }} {{ t('account.call_shop') }} {{ shop.shop_phone }}</a>{% endif %}
+</div>
+<a class="link-arrow" href="/account/login">{{ icon('arrow-left', 16) }} {{ t('account.back_to_login') }}</a>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "account/_auth_layout.html" %}
+{% block title %}{{ t('account.signup_title') }} | {{ t('site.name') }}{% endblock %}
+{% macro field_error(name) %}{% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ icon('alert', 14) }} {{ t(errors[name]) }}</p>{% endif %}{% endmacro %}
+{% block form %}
+<span class="card-icon">{{ icon('user-plus', 28) }}</span>
+<h1>{{ t('account.signup_title') }}</h1>
+<p class="muted">{{ t('account.signup_intro') }}</p>
+{% if errors %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} {{ t('checkout.fix_fields') }}</p>{% endif %}
+<form method="post" action="/account/signup" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+  <div class="field">
+    <label for="name">{{ t('account.name') }} <span class="req">*</span></label>
+    <input id="name" name="name" type="text" maxlength="80" required autocomplete="name" value="{{ values.name or '' }}" {% if errors.name %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+    {{ field_error('name') }}
+  </div>
+  <div class="field">
+    <label for="phone">{{ t('account.phone') }} <span class="req">*</span></label>
+    <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="20" required autocomplete="tel" placeholder="98XXXXXXXX"
+           value="{{ values.phone_raw or '' }}" aria-describedby="phone-hint{% if errors.phone %} phone-error{% endif %}" {% if errors.phone %}aria-invalid="true"{% endif %}>
+    <p class="hint" id="phone-hint">{{ t('account.phone_hint') }}</p>
+    {% if errors.phone == 'account.err_phone_taken' %}<p class="field-error" id="phone-error">{{ icon('alert', 14) }} {{ t(errors.phone) }} <a href="/account/login?next={{ next | urlencode }}">{{ t('account.login_link') }}</a></p>{% else %}{{ field_error('phone') }}{% endif %}
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="email">{{ t('account.email') }} <span class="muted small">({{ t('account.optional') }})</span></label>
+      <input id="email" name="email" type="email" maxlength="120" autocomplete="email" value="{{ values.email or '' }}" {% if errors.email %}aria-invalid="true"{% endif %}>
+      {{ field_error('email') }}
+    </div>
+    <div class="field">
+      <label for="business_name">{{ t('account.business') }} <span class="muted small">({{ t('account.optional') }})</span></label>
+      <input id="business_name" name="business_name" type="text" maxlength="120" autocomplete="organization" value="{{ values.business_name or '' }}">
+    </div>
+  </div>
+  <div class="field">
+    <label for="password">{{ t('account.password') }} <span class="req">*</span></label>
+    <input id="password" name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password"
+           aria-describedby="password-hint{% if errors.password %} password-error{% endif %}" {% if errors.password %}aria-invalid="true"{% endif %}>
+    <p class="hint" id="password-hint">{{ t('account.password_hint') }}</p>
+    {{ field_error('password') }}
+  </div>
+  <div class="field">
+    <label for="confirm">{{ t('account.password_again') }} <span class="req">*</span></label>
+    <input id="confirm" name="confirm" type="password" required minlength="8" maxlength="200" autocomplete="new-password" {% if errors.confirm %}aria-invalid="true"{% endif %}>
+    {{ field_error('confirm') }}
+  </div>
+  <label class="check"><input type="checkbox" name="agree" required> <span>{{ t('account.agree_before') }} <a href="/terms" target="_blank">{{ t('footer.terms') }}</a> {{ t('account.agree_and') }} <a href="/privacy" target="_blank">{{ t('footer.privacy') }}</a></span></label>
+  {{ field_error('agree') }}
+  <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('user-plus', 20) }} {{ t('account.signup_button') }}</button>
+</form>
+<p class="auth-switch">{{ t('account.have_account') }} <a href="/account/login?next={{ next | urlencode }}">{{ t('account.login_link') }}</a></p>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ t('account.nav_addresses') }} | {{ t('site.name') }}{% endblock %}
+{% block account %}
+<div class="account-title-row">
+  <h1>{{ t('account.nav_addresses') }}</h1>
+  {% if addresses | length < max_addresses %}<a class="btn btn-primary" href="/account/addresses/new">{{ icon('plus', 20) }} {{ t('account.add_address') }}</a>{% endif %}
+</div>
+{% if addresses %}
+<div class="address-grid">
+  {% for a in addresses %}
+  <article class="address-card {% if a.is_default %}address-card-default{% endif %}">
+    <div class="address-card-head">
+      <strong>{{ icon('map', 18) }} {{ a.label or t('account.address_n', n=loop.index) }}</strong>
+      {% if a.is_default %}<span class="badge badge-in">{{ t('account.default') }}</span>{% endif %}
+    </div>
+    <address class="address-text">{{ a.recipient }} · {{ a.phone }}<br>{{ a.address }}{% if a.landmark %}<br><span class="muted">{{ a.landmark }}</span>{% endif %}<br>{{ loc(a, 'area_name') or t('account.area_missing') }}</address>
+    {% if not a.area_active %}<p class="note note-warn small">{{ icon('alert', 16) }} {{ t('account.area_not_served') }}</p>{% endif %}
+    <div class="address-actions">
+      <a class="btn btn-small" href="/account/addresses/{{ a.id }}">{{ icon('edit', 16) }} {{ t('account.edit') }}</a>
+      {% if not a.is_default %}
+      <form method="post" action="/account/addresses/{{ a.id }}/default"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-small">{{ icon('check', 16) }} {{ t('account.make_default') }}</button></form>
+      {% endif %}
+      <form method="post" action="/account/addresses/{{ a.id }}/delete" data-confirm="{{ t('account.delete_address_confirm') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="link-btn">{{ icon('trash', 16) }} {{ t('account.delete') }}</button></form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state card">
+  {{ icon('map', 48) }}
+  <h2>{{ t('account.no_address') }}</h2>
+  <p class="muted">{{ t('account.no_address_text') }}</p>
+  <a class="btn btn-primary" href="/account/addresses/new">{{ icon('plus', 20) }} {{ t('account.add_address') }}</a>
+</div>
+{% endif %}
+{% endblock %}

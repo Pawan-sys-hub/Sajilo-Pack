@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{# Log in / sign up: form on the left, reasons to have an account on the right. #}
+{% block content %}
+<div class="container section-tight">
+  <div class="auth-layout">
+    <section class="auth-card">
+      {% block form %}{% endblock %}
+    </section>
+    <aside class="auth-aside">
+      <p class="eyebrow eyebrow-light">{{ icon('sparkle', 16) }} {{ t('account.why_eyebrow') }}</p>
+      <h2>{{ t('account.why_title') }}</h2>
+      <ul class="auth-benefits">
+        <li><span>{{ icon('truck', 22) }}</span><span><strong>{{ t('account.why_track') }}</strong><small>{{ t('account.why_track_sub') }}</small></span></li>
+        <li><span>{{ icon('refresh', 22) }}</span><span><strong>{{ t('account.why_reorder') }}</strong><small>{{ t('account.why_reorder_sub') }}</small></span></li>
+        <li><span>{{ icon('map', 22) }}</span><span><strong>{{ t('account.why_address') }}</strong><small>{{ t('account.why_address_sub') }}</small></span></li>
+        <li><span>{{ icon('heart', 22) }}</span><span><strong>{{ t('account.why_saved') }}</strong><small>{{ t('account.why_saved_sub') }}</small></span></li>
+      </ul>
+    </aside>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "account/_auth_layout.html" %}
+{% block title %}{{ t('account.login_title') }} | {{ t('site.name') }}{% endblock %}
+{% block form %}
+<span class="card-icon">{{ icon('user', 28) }}</span>
+<h1>{{ t('account.login_title') }}</h1>
+<p class="muted">{{ t('account.login_intro') }}</p>
+{% if error %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} {{ t(error) }}</p>{% endif %}
+<form method="post" action="/account/login" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="field">
+    <label for="phone">{{ t('account.phone') }}</label>
+    <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="20" required autocomplete="username"
+           placeholder="98XXXXXXXX" value="{{ values.phone_raw or '' }}">
+  </div>
+  <div class="field">
+    <div class="label-row"><label for="password">{{ t('account.password') }}</label><a class="small" href="/account/forgot">{{ t('account.forgot') }}</a></div>
+    <input id="password" name="password" type="password" required maxlength="200" autocomplete="current-password">
+  </div>
+  <button type="submit" class="btn btn-primary btn-lg btn-block">{{ t('account.login_button') }}</button>
+</form>
+<p class="auth-switch">{{ t('account.no_account') }} <a href="/account/signup?next={{ next | urlencode }}">{{ t('account.signup_link') }}</a></p>
+{% endblock %}

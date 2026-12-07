@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="adm-head"><div><h1>Search</h1><p>{% if q %}{{ total }} results for “{{ q }}”{% else %}Type an order code, a name, a phone number or a product.{% endif %}</p></div></div>
+{% if q %}
+<div class="a-grid a-grid-3">
+  <section class="a-card">
+    <div class="a-card-head"><h2>{{ icon('list', 18) }} Orders</h2><span class="tag">{{ found.orders | length }}</span></div>
+    <ul class="a-list">{% for o in found.orders %}
+      <li><span class="grow"><a href="/admin/orders/{{ o.id }}">{{ o.code }} · {{ o.customer_name }}</a><small>{{ o.phone }} · {{ o.created_at | nepal_date }} · {{ o.total | rupees }}</small></span><span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span></li>
+    {% else %}<li class="muted">No orders.</li>{% endfor %}</ul>
+  </section>
+  <section class="a-card">
+    <div class="a-card-head"><h2>{{ icon('users', 18) }} Customers</h2><span class="tag">{{ found.customers | length }}</span></div>
+    <ul class="a-list">{% for c in found.customers %}
+      <li><span class="adm-avatar">{{ c.name[:1] }}</span><span class="grow"><a href="/admin/customers/{{ c.id }}">{{ c.name }}</a><small>{{ c.phone }}{% if c.business_name %} · {{ c.business_name }}{% endif %}</small></span></li>
+    {% else %}<li class="muted">No customers.</li>{% endfor %}</ul>
+  </section>
+  <section class="a-card">
+    <div class="a-card-head"><h2>{{ icon('tag', 18) }} Products</h2><span class="tag">{{ found.products | length }}</span></div>
+    <ul class="a-list">{% for p in found.products %}
+      <li><img class="thumb" src="{{ product_image(p) }}" alt="" width="44" height="44"><span class="grow"><a href="/admin/products/{{ p.id }}">{{ p.name_en }}</a><small>{{ p.price | rupees }} · {{ p.stock_qty }} {{ p.unit }} in stock</small></span></li>
+    {% else %}<li class="muted">No products.</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ t('account.edit_address') if address else t('account.add_address') }} | {{ t('site.name') }}{% endblock %}
+{% macro field_error(name) %}{% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ icon('alert', 14) }} {{ t(errors[name]) }}</p>{% endif %}{% endmacro %}
+{% block account %}
+<a class="link-arrow" href="/account/addresses">{{ icon('arrow-left', 16) }} {{ t('account.nav_addresses') }}</a>
+<section class="card account-card">
+  <h1>{{ t('account.edit_address') if address else t('account.add_address') }}</h1>
+  {% if errors %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} {{ t('checkout.fix_fields') }}</p>{% endif %}
+  <form method="post" action="{{ '/account/addresses/' ~ address.id if address else '/account/addresses/new' }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="field">
+      <label for="label">{{ t('account.address_label') }} <span class="muted small">({{ t('account.optional') }})</span></label>
+      <input id="label" name="label" maxlength="40" placeholder="{{ t('account.address_label_ph') }}" value="{{ values.label or '' }}">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="recipient">{{ t('account.recipient') }} <span class="req">*</span></label>
+        <input id="recipient" name="recipient" maxlength="80" required autocomplete="name" value="{{ values.recipient or '' }}" {% if errors.recipient %}aria-invalid="true"{% endif %}>
+        {{ field_error('recipient') }}
+      </div>
+      <div class="field">
+        <label for="phone">{{ t('checkout.phone') }} <span class="req">*</span></label>
+        <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="20" required autocomplete="tel" value="{{ values.phone_raw or '' }}" {% if errors.phone %}aria-invalid="true"{% endif %}>
+        {{ field_error('phone') }}
+      </div>
+    </div>
+    <fieldset class="field">
+      <legend>{{ t('checkout.area') }} <span class="req">*</span></legend>
+      <div class="area-options">
+        {% for a in areas %}
+        <label class="radio-card"><input type="radio" name="area" value="{{ a.id }}" required {% if (values.area or '') == a.id | string %}checked{% endif %}>
+          <span class="radio-card-body"><strong>{{ loc(a, 'name') }}</strong><small>{{ a.fee | rupees if a.fee else t('cart.free') }}</small></span></label>
+        {% endfor %}
+      </div>
+      {{ field_error('area') }}
+    </fieldset>
+    <div class="field">
+      <label for="address">{{ t('checkout.address') }} <span class="req">*</span></label>
+      <textarea id="address" name="address" rows="2" maxlength="300" required autocomplete="street-address" placeholder="{{ t('checkout.address_ph') }}" {% if errors.address %}aria-invalid="true"{% endif %}>{{ values.address or '' }}</textarea>
+      {{ field_error('address') }}
+    </div>
+    <div class="field">
+      <label for="landmark">{{ t('checkout.landmark') }}</label>
+      <input id="landmark" name="landmark" maxlength="150" placeholder="{{ t('checkout.landmark_ph') }}" value="{{ values.landmark or '' }}">
+    </div>
+    {% if not (address and address.is_default) %}
+    <label class="check"><input type="checkbox" name="is_default" {% if values.is_default %}checked{% endif %}> {{ t('account.make_default') }}</label>
+    {% endif %}
+    <button type="submit" class="btn btn-primary btn-lg">{{ icon('check', 20) }} {{ t('account.save_address') }}</button>
+  </form>
+</section>
+{% endblock %}

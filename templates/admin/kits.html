@@ -1,14 +1,25 @@
 {% extends "admin/base.html" %}
 {% block title %}Starter kits{% endblock %}
 {% block content %}
-<div class="admin-head"><h1>Starter kits</h1><a class="btn btn-primary" href="/admin/kits/new">{{ icon('plus', 20) }} New kit</a></div>
-<div class="table-wrap"><table class="data-table">
-  <thead><tr><th>Kit</th><th class="num">Items</th><th class="num">Total today</th><th>Status</th></tr></thead>
-  <tbody>
+<div class="adm-head">
+  <div><h1>Starter kits</h1><p>Ready-made bundles customers add to the cart in one tap. Prices always come from the products.</p></div>
+  <div class="adm-head-actions"><a class="btn btn-primary" href="/admin/kits/new">{{ icon('plus', 18) }} New kit</a></div>
+</div>
+{% if kits %}
+<div class="a-grid a-grid-3">
   {% for k in kits %}
-  <tr><td><a href="/admin/kits/{{ k.id }}">{{ k.name_en }}</a>{% if not k.all_available %} <span class="badge badge-low">some items unavailable</span>{% endif %}</td>
-      <td class="num">{{ k['items'] | length }}</td><td class="num">{{ k.total | rupees }}</td><td>{{ 'Visible' if k.is_visible else 'Hidden' }}</td></tr>
-  {% else %}<tr><td colspan="4" class="muted">No kits yet. Create one from existing products.</td></tr>{% endfor %}
-  </tbody>
-</table></div>
+  <section class="a-card">
+    <div class="a-card-head"><h2>{{ icon('box', 18) }} {{ k.name_en }}</h2><span class="tag {{ 'tag-green' if k.is_visible else '' }}">{{ 'Visible' if k.is_visible else 'Hidden' }}</span></div>
+    <ul class="a-list">
+      {% for item in k['items'][:5] %}<li><span class="grow"><strong>{{ item.name_en }}</strong></span><small>× {{ item.kit_qty }}</small></li>{% endfor %}
+      {% if k['items'] | length > 5 %}<li><small>+ {{ k['items'] | length - 5 }} more</small></li>{% endif %}
+    </ul>
+    <div class="next-step"><p>{{ k.total | rupees }} today</p>{% if not k.all_available %}<span class="tag tag-amber">Some items unavailable</span>{% endif %}
+      <a class="btn btn-small" href="/admin/kits/{{ k.id }}">{{ icon('edit', 14) }} Edit</a></div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<section class="a-card"><div class="a-empty">{{ icon('box', 36) }}<p>No kits yet. Make one for restaurants, shops or homes.</p><a class="btn btn-primary" href="/admin/kits/new">{{ icon('plus', 18) }} New kit</a></div></section>
+{% endif %}
 {% endblock %}

@@ -178,3 +178,54 @@ CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders (phone);
 
 -- Inquiries: when the status last changed.
 ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+-- ---------- Customer accounts ----------
+
+-- Customers log in with their mobile number and a password.
+CREATE TABLE IF NOT EXISTS customers (
+    id               INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name             TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 80),
+    phone            TEXT NOT NULL UNIQUE CHECK (phone ~ '^9[678][0-9]{8}$'),
+    email            TEXT NOT NULL DEFAULT '' CHECK (length(email) <= 120),
+    business_name    TEXT NOT NULL DEFAULT '' CHECK (length(business_name) <= 120),
+    password_hash    TEXT NOT NULL,
+    is_active        BOOLEAN NOT NULL DEFAULT TRUE,          -- the shop can block an account
+    must_change_password BOOLEAN NOT NULL DEFAULT FALSE,     -- after the shop resets it
+    failed_logins    INTEGER NOT NULL DEFAULT 0 CHECK (failed_logins >= 0),
+    locked_until     TIMESTAMPTZ,
+    session_version  INTEGER NOT NULL DEFAULT 1,
+    last_login_at    TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Saved delivery addresses (a customer can keep several: home, shop, hotel).
+CREATE TABLE IF NOT EXISTS customer_addresses (
+    id           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    customer_id  INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    label        TEXT NOT NULL DEFAULT '' CHECK (length(label) <= 40),
+    recipient    TEXT NOT NULL CHECK (length(recipient) BETWEEN 2 AND 80),
+    phone        TEXT NOT NULL CHECK (phone ~ '^9[678][0-9]{8}$'),
+    area_id      INTEGER REFERENCES delivery_areas(id) ON DELETE SET NULL,
+    address      TEXT NOT NULL CHECK (length(address) BETWEEN 5 AND 300),
+    landmark     TEXT NOT NULL DEFAULT '' CHECK (length(landmark) <= 150),
+    is_default   BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_addresses_customer ON customer_addresses (customer_id);
+
+-- "Saved for later" list.
+CREATE TABLE IF NOT EXISTS saved_items (
+    customer_id  INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    product_id   INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (customer_id, product_id)
+);
+
+-- Orders belong to the customer who placed them. Deleting an account keeps
+-- the order (the shop needs it for its books) but unlinks it.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders (customer_id);
+-- Notes the shop keeps about an order (not shown to the customer).
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '' CHECK (length(admin_note) <= 1000);
+-- When the customer cancelled it themselves.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancelled_by_customer BOOLEAN NOT NULL DEFAULT FALSE;

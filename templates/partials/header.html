@@ -25,6 +25,16 @@
          hreflang="{{ 'en' if lang == 'ne' else 'ne' }}">
         {{ icon('globe', 18) }}<span>{{ t('lang.other') }}</span>
       </a>
+      {% if customer %}
+      <a class="account-button" href="/account" {% if current_path.startswith('/account') %}aria-current="page"{% endif %}>
+        <span class="account-initial" aria-hidden="true">{{ customer.name[:1] | upper }}</span>
+        <span class="account-label">{{ t('nav.account') }}</span>
+      </a>
+      {% else %}
+      <a class="account-button" href="/account/login?next={{ current_full_path | urlencode }}">
+        {{ icon('user', 20) }}<span class="account-label">{{ t('nav.login') }}</span>
+      </a>
+      {% endif %}
       <a class="cart-button" href="/cart">
         {{ icon('cart', 22) }}
         <span class="cart-label">{{ t('nav.cart') }}</span>

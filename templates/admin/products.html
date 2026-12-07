@@ -1,32 +1,74 @@
 {% extends "admin/base.html" %}
 {% block title %}Products{% endblock %}
 {% block content %}
-<div class="admin-head"><h1>Products</h1><a class="btn btn-primary" href="/admin/products/new">{{ icon('plus', 20) }} Add product</a></div>
-<form class="admin-filters" method="get">
-  <label for="q" class="visually-hidden">Search</label>
+<div class="adm-head">
+  <div><h1>Products</h1><p>Prices, stock and photos. Change stock right in the list.</p></div>
+  <div class="adm-head-actions"><a class="btn btn-primary" href="/admin/products/new">{{ icon('plus', 18) }} Add product</a></div>
+</div>
+
+{% set tabs = [('', 'All', counts['all']), ('low', 'Running low', counts['low']), ('out', 'Out of stock', counts['out']), ('hidden', 'Hidden', counts['hidden']), ('sample', 'Sample data', counts['sample'])] %}
+<nav class="a-tabs" aria-label="Filter products">
+  {% for key, label, n in tabs %}
+  <a href="{{ url_with('/admin/products', filters, show=key) }}" {% if show == key %}aria-current="page"{% endif %}>{{ label }} <span class="n {{ 'n-hot' if key in ('low', 'out') and n }}">{{ n }}</span></a>
+  {% endfor %}
+</nav>
+
+<form class="toolbar" method="get">
+  <input type="hidden" name="show" value="{{ show }}">
+  <label class="visually-hidden" for="q">Search products</label>
   <input id="q" name="q" type="search" value="{{ q }}" placeholder="Search by name">
-  <label for="show" class="visually-hidden">Show</label>
-  <select id="show" name="show">
-    <option value="">All products</option>
-    <option value="low" {% if show == 'low' %}selected{% endif %}>Low stock</option>
-    <option value="hidden" {% if show == 'hidden' %}selected{% endif %}>Hidden</option>
-    <option value="sample" {% if show == 'sample' %}selected{% endif %}>Sample data</option>
+  <label class="visually-hidden" for="category">Category</label>
+  <select id="category" name="category" data-autosubmit>
+    <option value="">All categories</option>
+    {% for c in categories %}<option value="{{ c.slug }}" {% if category == c.slug %}selected{% endif %}>{{ c.name_en }}</option>{% endfor %}
   </select>
-  <button class="btn btn-ghost" type="submit">Filter</button>
+  <button class="btn btn-ghost" type="submit">{{ icon('search', 16) }} Search</button>
+  <span class="toolbar-summary">{{ products | length }} products</span>
 </form>
-<div class="table-wrap"><table class="data-table">
-  <thead><tr><th></th><th>Name</th><th>Category</th><th class="num">Price</th><th class="num">Stock</th><th>Status</th></tr></thead>
-  <tbody>
-  {% for p in products %}
-  <tr>
-    <td><img class="thumb" src="{{ product_image(p) }}" alt="" width="44" height="44" loading="lazy"></td>
-    <td><a href="/admin/products/{{ p.id }}">{{ p.name_en }}</a>{% if p.is_sample %} <span class="badge badge-sample-inline">Sample</span>{% endif %}<br><small class="muted">{{ p.size }} · per {{ p.unit }}</small></td>
-    <td>{{ p.category_name }}</td>
-    <td class="num">{{ p.price | rupees }}{% if p.bulk_only %}<br><small class="muted">bulk only</small>{% endif %}</td>
-    <td class="num"><span class="badge {{ 'badge-out' if p.stock_qty == 0 else ('badge-low' if p.stock_qty <= p.low_stock_threshold else 'badge-in') }}">{{ p.stock_qty }}</span></td>
-    <td>{{ 'Visible' if p.is_visible else 'Hidden' }}</td>
-  </tr>
-  {% else %}<tr><td colspan="6" class="muted">No products found.</td></tr>{% endfor %}
-  </tbody>
-</table></div>
+
+<section class="a-card a-card-flush">
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Product</th><th>Category</th><th class="num">Price</th><th class="num">Sold (30d)</th><th>Stock</th><th>Shop</th><th class="actions"></th></tr></thead>
+    <tbody>
+    {% for p in products %}
+      {% set level = 'stock-out' if p.stock_qty == 0 else ('stock-low' if p.stock_qty <= p.low_stock_threshold else 'stock-ok') %}
+      <tr>
+        <td><div class="cell-main"><img class="thumb" src="{{ product_image(p) }}" alt="" width="44" height="44" loading="lazy">
+          <span><a href="/admin/products/{{ p.id }}">{{ p.name_en }}</a>
+            <small>{% if p.size %}{{ p.size }} · {% endif %}per {{ p.unit }}{% if p.min_qty > 1 %} · min {{ p.min_qty }}{% endif %}
+              {% if p.is_sample %} <span class="tag tag-amber">Sample</span>{% endif %}{% if p.bulk_only %} <span class="tag tag-violet">Bulk only</span>{% endif %}</small></span></div></td>
+        <td>{{ p.category_name }}</td>
+        <td class="num"><strong>{{ p.price | rupees }}</strong></td>
+        <td class="num">{{ p.sold_30d }}</td>
+        <td>
+          <form class="quick-stock" method="post" action="/admin/products/{{ p.id }}/quick">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="stock">
+            <input type="hidden" name="next" value="{{ current_full_path }}">
+            <span class="stock-num {{ level }}" title="Alert at {{ p.low_stock_threshold }}">{{ p.stock_qty }}</span>
+            <label class="visually-hidden" for="stock-{{ p.id }}">New stock for {{ p.name_en }}</label>
+            <input id="stock-{{ p.id }}" name="stock_qty" type="number" min="0" step="1" inputmode="numeric" placeholder="New" required>
+            <button type="submit" class="icon-btn" title="Save stock">{{ icon('check', 16) }}<span class="visually-hidden">Save stock</span></button>
+          </form>
+        </td>
+        <td>
+          <form method="post" action="/admin/products/{{ p.id }}/quick">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="toggle_visible">
+            <input type="hidden" name="next" value="{{ current_full_path }}">
+            <button type="submit" class="btn btn-small {{ 'btn-soft' if p.is_visible else '' }}" title="{{ 'Hide from shop' if p.is_visible else 'Show in shop' }}">
+              {{ icon('eye', 14) }} {{ 'Visible' if p.is_visible else 'Hidden' }}</button>
+          </form>
+        </td>
+        <td class="actions">
+          <a class="icon-btn" href="/admin/products/{{ p.id }}" title="Edit">{{ icon('edit', 16) }}<span class="visually-hidden">Edit {{ p.name_en }}</span></a>
+          {% if p.is_visible %}<a class="icon-btn" href="/products/{{ p.slug }}" target="_blank" title="View in shop">{{ icon('external', 16) }}<span class="visually-hidden">View in shop</span></a>{% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="tbl-empty">{{ icon('tag', 32) }}No products here. <a href="/admin/products/new">Add a product</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% endblock %}

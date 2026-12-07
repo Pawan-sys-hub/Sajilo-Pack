@@ -16,6 +16,13 @@
       <p class="product-card-meta">{% if p.size %}{{ p.size }} · {% endif %}{{ t('product.per_unit', unit=p.unit) }}{% if p.min_qty > 1 %} · {{ t('product.min_short', qty=p.min_qty) }}{% endif %}</p>
     </div>
   </a>
+  {% set is_saved = p.id in saved_ids %}
+  <form method="post" action="/saved/{{ p.id }}" class="save-form" data-save-toggle>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ current_full_path }}">
+    <button type="submit" class="save-btn" aria-pressed="{{ 'true' if is_saved else 'false' }}"
+            aria-label="{{ t('account.save_named', name=loc(p, 'name')) }}">{{ icon('heart', 20) }}</button>
+  </form>
   <div class="product-card-bottom">
     {% if p.bulk_only %}
       <span class="price price-quote">{{ t('product.bulk_only') }}</span>

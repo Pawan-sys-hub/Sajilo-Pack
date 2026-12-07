@@ -1,0 +1,85 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ person.name }}{% endblock %}
+{% block content %}
+<a class="adm-crumb" href="/admin/customers">{{ icon('arrow-left', 16) }} All customers</a>
+<div class="adm-head">
+  <div class="person"><span class="adm-avatar adm-avatar-lg">{{ person.name[:1] }}</span>
+    <span><span class="adm-title-row"><h1>{{ person.name }}</h1>{% if not person.is_active %}<span class="tag tag-red">Blocked</span>{% endif %}{% if person.must_change_password %}<span class="tag tag-amber">Temporary password</span>{% endif %}</span>
+      <small>Customer since {{ person.created_at | nepal_date }}{% if person.last_login_at %} · last seen {{ person.last_login_at | nepal_date(True) }}{% endif %}</small></span></div>
+  <div class="adm-head-actions">
+    <a class="btn btn-ghost" href="tel:{{ person.phone }}">{{ icon('phone', 18) }} {{ person.phone }}</a>
+    <a class="btn btn-whatsapp" href="{{ whatsapp_link('977' ~ person.phone, 'Namaste ' ~ person.name ~ ', this is Sajilo Pack.') }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} WhatsApp</a>
+  </div>
+</div>
+
+{% if temp_password %}
+<div class="secret-box" role="status">
+  <strong>{{ icon('key', 18) }} New one-time password for {{ person.name }}</strong>
+  <code>{{ temp_password }}</code>
+  <p>Tell it to the customer by phone. It is shown only once. When they log in, they must choose their own password. All their old logins were ended.</p>
+</div>
+{% endif %}
+
+<div class="kpis">
+  <div class="kpi"><span class="kpi-icon">{{ icon('list', 20) }}</span><span class="kpi-label">Orders</span><span class="kpi-value">{{ stats.orders }}</span></div>
+  <div class="kpi"><span class="kpi-icon kpi-green">{{ icon('cash', 20) }}</span><span class="kpi-label">Spent</span><span class="kpi-value">{{ stats.spent | rupees }}</span></div>
+  <div class="kpi"><span class="kpi-icon kpi-blue">{{ icon('truck', 20) }}</span><span class="kpi-label">Open orders</span><span class="kpi-value">{{ stats.active }}</span></div>
+  <div class="kpi"><span class="kpi-icon kpi-violet">{{ icon('receipt', 20) }}</span><span class="kpi-label">Average order</span><span class="kpi-value">{{ (stats.spent / (orders | rejectattr('status', 'equalto', 'cancelled') | list | length or 1)) | int | rupees }}</span></div>
+</div>
+
+<div class="a-grid a-grid-side">
+  <div class="a-stack">
+    <section class="a-card a-card-flush">
+      <div class="a-card-head"><h2>Orders</h2></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Order</th><th>Date</th><th class="num">Items</th><th class="num">Total</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for o in orders %}
+          <tr><td><a class="code-link" href="/admin/orders/{{ o.id }}">{{ o.code }}</a></td><td class="nowrap">{{ o.created_at | nepal_date(True) }}</td>
+            <td class="num">{{ o.item_count }}</td><td class="num"><strong>{{ o.total | rupees }}</strong></td>
+            <td><span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span></td></tr>
+        {% else %}
+          <tr><td colspan="5" class="tbl-empty">{{ icon('list', 28) }}No orders yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+    <section class="a-card">
+      <div class="a-card-head"><h2>{{ icon('heart', 18) }} Saved for later</h2></div>
+      {% if saved %}
+      <ul class="a-list">{% for p in saved %}<li><img class="thumb" src="{{ product_image(p) }}" alt="" width="44" height="44"><span class="grow"><a href="/admin/products/{{ p.id }}">{{ p.name_en }}</a><small>{{ p.price | rupees }} / {{ p.unit }}</small></span></li>{% endfor %}</ul>
+      {% else %}<p class="muted">Nothing saved.</p>{% endif %}
+    </section>
+  </div>
+  <div class="a-stack">
+    <section class="a-card">
+      <div class="a-card-head"><h2>Details</h2></div>
+      <dl class="dl">
+        <div><dt>Phone</dt><dd>{{ person.phone }}</dd></div>
+        <div><dt>Email</dt><dd>{{ person.email or '—' }}</dd></div>
+        <div><dt>Business</dt><dd>{{ person.business_name or '—' }}</dd></div>
+        {% if person.locked_until %}<div><dt>Login locked until</dt><dd>{{ person.locked_until | nepal_date(True) }}</dd></div>{% endif %}
+      </dl>
+    </section>
+    <section class="a-card">
+      <div class="a-card-head"><h2>{{ icon('map', 18) }} Addresses</h2></div>
+      {% for a in addresses %}
+        <address class="address-text small">{% if a.is_default %}<span class="tag tag-green">Default</span> {% endif %}<strong>{{ a.label or a.recipient }}</strong><br>{{ a.recipient }} · {{ a.phone }}<br>{{ a.address }}{% if a.landmark %}, {{ a.landmark }}{% endif %}<br>{{ a.area_name_en or 'No area' }}</address>
+        {% if not loop.last %}<hr class="soft">{% endif %}
+      {% else %}<p class="muted">No saved addresses.</p>{% endfor %}
+    </section>
+    <section class="a-card">
+      <div class="a-card-head"><h2>{{ icon('key', 18) }} Account</h2></div>
+      <form method="post" action="/admin/customers/{{ person.id }}/reset-password" data-confirm="Make a new one-time password for {{ person.name }}? Their current password stops working.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-ghost btn-block">{{ icon('key', 16) }} Reset forgotten password</button>
+      </form>
+      <p class="muted small">Only do this when the customer calls from their registered number.</p>
+      <form method="post" action="/admin/customers/{{ person.id }}/toggle-active" data-confirm="{{ 'Unblock' if not person.is_active else 'Block' }} this account?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn {{ 'btn-soft' if not person.is_active else 'btn-danger' }} btn-block">{{ icon('ban', 16) }} {{ 'Unblock account' if not person.is_active else 'Block account' }}</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

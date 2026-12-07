@@ -71,13 +71,17 @@
         <p class="note note-warn">{{ icon('alert', 18) }} {{ t('cart.fix_problems') }}</p>
         <span class="btn btn-primary btn-lg btn-block btn-disabled" aria-disabled="true">{{ t('cart.checkout') }}</span>
       {% else %}
+        {% if customer %}
         <a class="btn btn-primary btn-lg btn-block" href="/checkout">{{ t('cart.checkout') }} {{ icon('arrow-right', 20) }}</a>
+        {% else %}
+        <a class="btn btn-primary btn-lg btn-block" href="/account/login?next=/checkout">{{ icon('user', 20) }} {{ t('cart.login_to_checkout') }}</a>
+        <p class="muted small center">{{ t('cart.new_customer') }} <a href="/account/signup?next=/checkout">{{ t('account.signup_link') }}</a></p>
+        {% endif %}
       {% endif %}
 
       <ul class="mini-trust">
         <li>{{ icon('cash', 18) }} {{ t('home.trust_cod') }}</li>
-        <li>{{ icon('receipt', 18) }} {{ t('home.trust_pan') }}</li>
-        <li>{{ icon('shield', 18) }} {{ t('cart.no_account') }}</li>
+        <li>{{ icon('truck', 18) }} {{ t('cart.track_in_account') }}</li>
       </ul>
     </aside>
   </div>

@@ -1,49 +1,105 @@
 {% extends "admin/base.html" %}
 {% block title %}Order {{ order.code }}{% endblock %}
 {% block content %}
-<div class="admin-head">
-  <h1>Order {{ order.code }} <span class="status-pill status-{{ order.status }}">{{ t('order_status.' ~ order.status) }}</span></h1>
-  <a class="btn btn-ghost" href="/admin/orders">{{ icon('arrow-left', 18) }} All orders</a>
-</div>
-<div class="admin-two">
-  <section class="admin-card">
-    <h2>Items</h2>
-    <div class="table-wrap"><table class="data-table">
-      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
-      <tbody>{% for i in items %}<tr><td>{{ i.product_name }} <small class="muted">({{ i.unit }})</small></td><td class="num">{{ i.quantity }}</td><td class="num">{{ i.unit_price | rupees }}</td><td class="num">{{ i.line_total | rupees }}</td></tr>{% endfor %}</tbody>
-      <tfoot>
-        <tr><td colspan="3">Subtotal</td><td class="num">{{ order.subtotal | rupees }}</td></tr>
-        <tr><td colspan="3">Delivery ({{ order.delivery_area_name }})</td><td class="num">{{ order.delivery_fee | rupees }}</td></tr>
-        <tr class="grand"><td colspan="3">Total (cash on delivery)</td><td class="num">{{ order.total | rupees }}</td></tr>
-      </tfoot>
-    </table></div>
-    <p class="muted small">Prices are as they were when the order was placed.</p>
-  </section>
+<a class="adm-crumb" href="/admin/orders">{{ icon('arrow-left', 16) }} All orders</a>
+<div class="adm-head">
   <div>
-    <section class="admin-card">
-      <h2>Customer</h2>
-      <dl class="mini-details">
-        <div><dt>Name</dt><dd>{{ order.customer_name }}</dd></div>
-        <div><dt>Phone</dt><dd><a href="tel:{{ order.phone }}">{{ order.phone }}</a></dd></div>
-        <div><dt>Address</dt><dd>{{ order.address }}</dd></div>
-        {% if order.landmark %}<div><dt>Landmark</dt><dd>{{ order.landmark }}</dd></div>{% endif %}
-        {% if order.note %}<div><dt>Note</dt><dd>{{ order.note }}</dd></div>{% endif %}
-        <div><dt>Placed</dt><dd>{{ order.created_at | nepal_date(True) }}</dd></div>
-      </dl>
-      <div class="button-row">
-        <a class="btn btn-whatsapp" href="{{ whatsapp_link('977' ~ order.phone, 'Namaste ' ~ order.customer_name ~ ', this is Sajilo Pack about your order ' ~ order.code ~ ' (Rs ' ~ '{:,}'.format(order.total) ~ ').') }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} WhatsApp customer</a>
-        <a class="btn btn-ghost" href="tel:{{ order.phone }}">{{ icon('phone', 18) }} Call</a>
+    <div class="adm-title-row"><h1>{{ order.code }}</h1><span class="status-pill status-{{ order.status }}">{{ t('order_status.' ~ order.status) }}</span>
+      {% if order.cancelled_by_customer %}<span class="tag tag-red">Cancelled by customer</span>{% endif %}</div>
+    <p>Placed {{ order.created_at | nepal_date(True) }} · {{ items | length }} items · Cash on delivery</p>
+  </div>
+  <div class="adm-head-actions">
+    <div class="pager">
+      {% if neighbours.newer %}<a class="icon-btn" href="/admin/orders/{{ neighbours.newer }}" title="Newer order">{{ icon('arrow-left', 18) }}<span class="visually-hidden">Newer order</span></a>{% endif %}
+      {% if neighbours.older %}<a class="icon-btn" href="/admin/orders/{{ neighbours.older }}" title="Older order">{{ icon('arrow-right', 18) }}<span class="visually-hidden">Older order</span></a>{% endif %}
+    </div>
+    <a class="btn btn-ghost" href="/admin/orders/{{ order.id }}/slip" target="_blank">{{ icon('print', 18) }} Print slip</a>
+  </div>
+</div>
+
+<div class="a-grid a-grid-side">
+  <div class="a-stack">
+    <section class="a-card">
+      {% if order.status == 'cancelled' %}
+        <p class="note note-error">{{ icon('alert', 18) }} This order is cancelled. Its items were put back into stock.</p>
+      {% else %}
+        {% set current = timeline.index(order.status) %}
+        <ol class="steps-h">
+          {% for step in timeline %}
+          <li class="{% if loop.index0 < current %}done{% elif loop.index0 == current %}current{% endif %}">
+            <span class="dot">{% if loop.index0 <= current %}{{ icon('check', 14) }}{% endif %}</span>{{ t('order_status.' ~ step) }}</li>
+          {% endfor %}
+        </ol>
+        {% if next_status %}
+        <div class="next-step">
+          <p>{% if order.status == 'new' %}Call the customer to confirm, then:{% elif order.status == 'confirmed' %}When the goods leave the shop:{% else %}When the customer has received and paid:{% endif %}</p>
+          <form method="post" action="/admin/orders/{{ order.id }}/status">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="status" value="{{ next_status }}">
+            <button type="submit" class="btn btn-primary">{{ icon('check', 18) }} {{ next_label }}</button>
+          </form>
+        </div>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <section class="a-card a-card-flush">
+      <div class="a-card-head"><h2>Items</h2><span class="muted small">Prices as they were when ordered</span></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+        <tbody>{% for i in items %}
+          <tr><td><div class="cell-main"><img class="thumb" src="{{ product_image(i) if i.slug else '/static/img/placeholder.svg' }}" alt="" width="44" height="44">
+            <span>{% if i.product_id %}<a href="/admin/products/{{ i.product_id }}">{{ i.product_name }}</a>{% else %}<strong>{{ i.product_name }}</strong>{% endif %}<small>per {{ i.unit }}</small></span></div></td>
+            <td class="num">{{ i.quantity }}</td><td class="num">{{ i.unit_price | rupees }}</td><td class="num">{{ i.line_total | rupees }}</td></tr>
+        {% endfor %}</tbody>
+        <tfoot>
+          <tr><td colspan="3">Subtotal</td><td class="num">{{ order.subtotal | rupees }}</td></tr>
+          <tr><td colspan="3">Delivery · {{ order.delivery_area_name }}</td><td class="num">{{ order.delivery_fee | rupees if order.delivery_fee else 'Free' }}</td></tr>
+          <tr class="grand"><td colspan="3">To collect in cash</td><td class="num">{{ order.total | rupees }}</td></tr>
+        </tfoot>
+      </table></div>
+    </section>
+
+    <section class="a-card">
+      <div class="a-card-head"><h2>{{ icon('note', 18) }} Shop notes</h2><span class="muted small">Only staff can see this</span></div>
+      <form method="post" action="/admin/orders/{{ order.id }}/note">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field"><label class="visually-hidden" for="admin_note">Notes</label>
+          <textarea id="admin_note" name="admin_note" rows="3" maxlength="1000" placeholder="e.g. Called at 11am, deliver after 4pm. Bill no. 1234.">{{ order.admin_note }}</textarea></div>
+        <button type="submit" class="btn btn-ghost">{{ icon('check', 16) }} Save note</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="a-stack">
+    <section class="a-card">
+      <div class="a-card-head"><h2>Customer</h2>{% if person %}<a href="/admin/customers/{{ person.id }}">Profile →</a>{% endif %}</div>
+      <div class="person"><span class="adm-avatar">{{ order.customer_name[:1] }}</span>
+        <span><strong>{{ order.customer_name }}</strong><small>{% if person %}{{ person.order_count }} orders · {{ person.spent | rupees }} spent{% else %}No account linked{% endif %}</small></span></div>
+      <div class="btn-row">
+        <a class="btn btn-ghost" href="tel:{{ order.phone }}">{{ icon('phone', 18) }} {{ order.phone }}</a>
+        <a class="btn btn-whatsapp" href="{{ whatsapp_link('977' ~ order.phone, 'Namaste ' ~ order.customer_name ~ ', this is Sajilo Pack about your order ' ~ order.code ~ ' (Rs ' ~ '{:,}'.format(order.total) ~ ').') }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} WhatsApp</a>
       </div>
     </section>
-    <section class="admin-card">
-      <h2>Change status</h2>
-      <form method="post" action="/admin/orders/{{ order.id }}/status" class="status-form">
+    <section class="a-card">
+      <div class="a-card-head"><h2>{{ icon('map', 18) }} Delivery</h2></div>
+      <dl class="dl">
+        <div><dt>Area</dt><dd>{{ order.delivery_area_name }}</dd></div>
+        <div><dt>Address</dt><dd>{{ order.address }}</dd></div>
+        {% if order.landmark %}<div><dt>Landmark</dt><dd>{{ order.landmark }}</dd></div>{% endif %}
+        {% if order.note %}<div><dt>Customer note</dt><dd>{{ order.note }}</dd></div>{% endif %}
+        <div><dt>Last update</dt><dd>{{ order.updated_at | nepal_date(True) }}</dd></div>
+      </dl>
+    </section>
+    <section class="a-card">
+      <div class="a-card-head"><h2>Set any status</h2></div>
+      <form method="post" action="/admin/orders/{{ order.id }}/status" {% if order.status != 'cancelled' %}data-confirm="Change the status of {{ order.code }}?"{% endif %}>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="chip-radios">
-          {% for s in statuses %}<label class="chip-radio"><input type="radio" name="status" value="{{ s }}" {% if order.status == s %}checked{% endif %}><span>{{ t('order_status.' ~ s) }}</span></label>{% endfor %}
-        </div>
-        <p class="hint">Cancelling puts the items back into stock.</p>
-        <button type="submit" class="btn btn-primary">{{ icon('check', 18) }} Save status</button>
+        <fieldset class="status-choices"><legend class="visually-hidden">Status</legend>
+          {% for s in statuses %}<label><input type="radio" name="status" value="{{ s }}" {% if order.status == s %}checked{% endif %}><span>{{ t('order_status.' ~ s) }}</span></label>{% endfor %}
+        </fieldset>
+        <p class="muted small">Cancelling puts the items back into stock. Un-cancelling takes them again.</p>
+        <button type="submit" class="btn btn-ghost">Save status</button>
       </form>
     </section>
   </div>

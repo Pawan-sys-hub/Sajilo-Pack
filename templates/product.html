@@ -99,6 +99,13 @@
         <div class="note note-warn">{{ icon('alert', 18) }} {{ t('product.out_note') }}</div>
       {% endif %}
 
+      {% set is_saved = p.id in saved_ids %}
+      <form method="post" action="/saved/{{ p.id }}" data-save-toggle class="save-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="/products/{{ p.slug }}">
+        <button type="submit" class="btn btn-ghost btn-block save-btn-wide" aria-pressed="{{ 'true' if is_saved else 'false' }}">
+          {{ icon('heart', 20) }} <span>{{ t('account.save_for_later') }}</span></button>
+      </form>
       {% set wa = whatsapp_link(shop.whatsapp_number, t('product.whatsapp_message', name=name, url=page_url)) %}
       {% if wa %}
       <a class="btn btn-whatsapp btn-block" href="{{ wa }}" rel="noopener" target="_blank">{{ icon('chat', 20) }} {{ t('product.ask_whatsapp') }}</a>
@@ -109,7 +116,6 @@
           {% if areas %}{{ t('product.perk_delivery_from', amount=(areas | map(attribute='fee') | min) | rupees) }}{% endif %}
           {% if shop.free_delivery_over %} · {{ t('home.free_over', amount=shop.free_delivery_over | rupees) }}{% endif %}</span></li>
         <li>{{ icon('cash', 20) }}<span><strong>{{ t('home.trust_cod') }}</strong> {{ t('product.perk_cod') }}</span></li>
-        <li>{{ icon('receipt', 20) }}<span><strong>{{ t('home.trust_pan') }}</strong> {{ t('product.perk_pan') }}</span></li>
       </ul>
 
       <h2 class="h3">{{ t('product.details') }}</h2>

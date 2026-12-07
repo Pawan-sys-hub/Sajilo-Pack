@@ -49,6 +49,21 @@
       .finally(function () { if (button) button.disabled = false; });
   });
 
+  // ---------- Admin: open/close the side menu on phones ----------
+  document.addEventListener("click", function (event) {
+    var menuButton = event.target.closest("[data-adm-menu]");
+    var body = document.body;
+    if (menuButton) {
+      event.preventDefault();
+      var open = body.classList.toggle("adm-nav-open");
+      menuButton.setAttribute("aria-expanded", open ? "true" : "false");
+      return;
+    }
+    if (body.classList.contains("adm-nav-open") && !event.target.closest(".adm-side")) {
+      body.classList.remove("adm-nav-open");
+    }
+  });
+
   // ---------- Confirm dangerous actions ----------
   document.addEventListener("submit", function (event) {
     var message = event.target.getAttribute("data-confirm");
@@ -90,9 +105,9 @@
     if (el.matches("[data-autosubmit]") || el.matches("[data-autosubmit-change]")) {
       el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit();
     }
-    // Checkout: show the delivery fee for the chosen area (display only;
-    // the server always calculates the real fee).
-    if (el.name === "area" && el.closest("[data-checkout]")) updateCheckoutTotal(el);
+    // Checkout: show the delivery fee for the chosen address/area (display
+    // only; the server always calculates the real fee).
+    if (el.closest("[data-checkout]") && (el.name === "area" || el.name === "address_id")) refreshCheckout();
   });
 
   function formatRupees(amount, currency) {
@@ -105,13 +120,48 @@
     var subtotalCell = document.querySelector("[data-subtotal]");
     if (!feeCell || !totalCell || !subtotalCell) return;
     var currency = feeCell.dataset.currency;
+    var subtotal = parseInt(subtotalCell.dataset.subtotal, 10) || 0;
+    if (!radio) {
+      feeCell.textContent = feeCell.dataset.chooseText;
+      totalCell.textContent = formatRupees(subtotal, currency);
+      return;
+    }
     var free = feeCell.dataset.free === "1";
     var fee = free ? 0 : parseInt(radio.dataset.fee, 10) || 0;
-    var subtotal = parseInt(subtotalCell.dataset.subtotal, 10) || 0;
     feeCell.textContent = fee ? formatRupees(fee, currency) : feeCell.dataset.freeText;
     totalCell.textContent = formatRupees(subtotal + fee, currency);
   }
 
-  var checked = document.querySelector("[data-checkout] input[name=area]:checked");
-  if (checked) updateCheckoutTotal(checked);
+  // Saved address chosen: hide the "new address" fields and use its area fee.
+  function refreshCheckout() {
+    var form = document.querySelector("[data-checkout]");
+    if (!form) return;
+    var choice = form.querySelector("input[name=address_id]:checked");
+    var block = form.querySelector("[data-new-address]");
+    var isNew = !choice || choice.value === "new";
+    if (block) block.hidden = !isNew;
+    updateCheckoutTotal(isNew ? form.querySelector("input[name=area]:checked") : choice);
+  }
+  refreshCheckout();
+
+  // ---------- Save for later (heart) without leaving the page ----------
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!form.matches("[data-save-toggle]") || !window.fetch) return;
+    event.preventDefault();
+    var button = form.querySelector("button");
+    fetch(form.action, {
+      method: "POST",
+      body: new FormData(form),
+      headers: { "X-Requested-With": "fetch" },
+      credentials: "same-origin"
+    })
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (data.login) { window.location.href = data.login; return; }
+        toast(data.message, data.ok ? "success" : "error");
+        if (data.ok && button) button.setAttribute("aria-pressed", data.saved ? "true" : "false");
+      })
+      .catch(function () { form.submit(); });
+  });
 })();

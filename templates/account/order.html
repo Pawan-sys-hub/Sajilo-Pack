@@ -1,0 +1,58 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ order.code }} | {{ t('site.name') }}{% endblock %}
+{% block account %}
+<a class="link-arrow" href="/account/orders">{{ icon('arrow-left', 16) }} {{ t('account.all_orders') }}</a>
+<section class="card account-card">
+  <div class="status-head">
+    <div>
+      <p class="muted small">{{ t('thanks.code') }}</p>
+      <h1 class="order-code">{{ order.code }}</h1>
+      <p class="muted small">{{ t('status.placed_on', date=order.created_at | nepal_date(True)) }}</p>
+    </div>
+    <span class="status-pill status-{{ order.status }}">{{ t('order_status.' ~ order.status) }}</span>
+  </div>
+
+  {% if order.status == 'cancelled' %}
+    <p class="note note-error">{{ icon('alert', 18) }} {{ t('account.cancelled_by_you') if order.cancelled_by_customer else t('status.cancelled_text') }}</p>
+  {% else %}
+    {% set current = timeline.index(order.status) %}
+    <ol class="timeline">
+      {% for step in timeline %}
+      <li class="{% if loop.index0 < current %}done{% elif loop.index0 == current %}current{% endif %}" {% if loop.index0 == current %}aria-current="step"{% endif %}>
+        <span class="timeline-dot">{% if loop.index0 <= current %}{{ icon('check', 16) }}{% endif %}</span>
+        <span class="timeline-text"><strong>{{ t('order_status.' ~ step) }}</strong><small>{{ t('status.step_' ~ step) }}</small></span>
+      </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+
+  <div class="account-two">
+    <div>
+      <h2 class="h3">{{ t('account.delivery_to') }}</h2>
+      <address class="address-text"><strong>{{ order.customer_name }}</strong><br>{{ order.address }}{% if order.landmark %}<br><span class="muted">{{ order.landmark }}</span>{% endif %}<br>{{ order.delivery_area_name }} · {{ order.phone }}</address>
+      {% if order.note %}<p class="muted small">{{ t('checkout.note') }}: {{ order.note }}</p>{% endif %}
+    </div>
+    <div>
+      <h2 class="h3">{{ t('checkout.payment') }}</h2>
+      <p>{{ icon('cash', 18) }} {{ t('checkout.cod') }}</p>
+    </div>
+  </div>
+
+  {% include "partials/order_summary.html" %}
+
+  <div class="button-row">
+    <form method="post" action="/order/{{ order.code }}/reorder">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-primary">{{ icon('refresh', 20) }} {{ t('status.reorder') }}</button>
+    </form>
+    <a class="btn btn-ghost" href="/order/{{ order.code }}/slip" target="_blank">{{ icon('print', 20) }} {{ t('thanks.slip') }}</a>
+    {% if order.status == 'new' %}
+    <form method="post" action="/account/orders/{{ order.code }}/cancel" data-confirm="{{ t('account.cancel_confirm') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-danger">{{ icon('close', 20) }} {{ t('account.cancel_order') }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if order.status == 'new' %}<p class="muted small">{{ t('account.cancel_note') }}</p>{% endif %}
+</section>
+{% endblock %}

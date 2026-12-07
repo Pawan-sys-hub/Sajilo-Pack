@@ -1,0 +1,41 @@
+{% extends "admin/base.html" %}
+{% block title %}Customers{% endblock %}
+{% block content %}
+<div class="adm-head"><div><h1>Customers</h1><p>Everyone with an account. Open a customer to see their orders, addresses and to reset a forgotten password.</p></div></div>
+<div class="kpis kpis-3">
+  <div class="kpi"><span class="kpi-icon">{{ icon('users', 20) }}</span><span class="kpi-label">Customers</span><span class="kpi-value">{{ totals.customers }}</span></div>
+  <div class="kpi"><span class="kpi-icon kpi-amber">{{ icon('user-plus', 20) }}</span><span class="kpi-label">New in 30 days</span><span class="kpi-value">{{ totals.new_30d }}</span></div>
+  <div class="kpi"><span class="kpi-icon kpi-green">{{ icon('refresh', 20) }}</span><span class="kpi-label">Ordered more than once</span><span class="kpi-value">{{ totals.repeat }}</span></div>
+</div>
+<form class="toolbar" method="get">
+  <label class="visually-hidden" for="q">Search customers</label>
+  <input id="q" name="q" type="search" value="{{ q }}" placeholder="Name, phone, email or business">
+  <label for="sort">Sort</label>
+  <select id="sort" name="sort" data-autosubmit>
+    {% for key, label in [('recent', 'Newest first'), ('orders', 'Most orders'), ('spent', 'Most spent'), ('name', 'Name A–Z')] %}<option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-ghost" type="submit">{{ icon('search', 16) }} Search</button>
+  <span class="toolbar-summary">{{ customers | length }} shown</span>
+</form>
+<section class="a-card a-card-flush">
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Customer</th><th>Phone</th><th class="num">Orders</th><th class="num">Spent</th><th>Last order</th><th>Joined</th><th class="actions"></th></tr></thead>
+    <tbody>
+    {% for c in customers %}
+      <tr>
+        <td><div class="cell-main"><span class="adm-avatar">{{ c.name[:1] }}</span><span><a href="/admin/customers/{{ c.id }}">{{ c.name }}</a>
+          <small>{{ c.business_name or c.email or '—' }}{% if not c.is_active %} <span class="tag tag-red">Blocked</span>{% endif %}</small></span></div></td>
+        <td class="nowrap"><a href="tel:{{ c.phone }}">{{ c.phone }}</a></td>
+        <td class="num">{{ c.order_count }}</td>
+        <td class="num"><strong>{{ c.spent | rupees }}</strong></td>
+        <td class="nowrap">{{ c.last_order_at | nepal_date if c.last_order_at else '—' }}</td>
+        <td class="nowrap">{{ c.created_at | nepal_date }}</td>
+        <td class="actions"><a class="icon-btn" href="/admin/customers/{{ c.id }}" title="Open">{{ icon('chevron-right', 18) }}<span class="visually-hidden">Open {{ c.name }}</span></a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="tbl-empty">{{ icon('users', 32) }}No customers {{ 'match this search' if q else 'yet. They appear here when they create an account' }}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

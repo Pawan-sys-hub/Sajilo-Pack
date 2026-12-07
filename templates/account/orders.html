@@ -1,0 +1,15 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ t('account.nav_orders') }} | {{ t('site.name') }}{% endblock %}
+{% block account %}
+<h1>{{ t('account.nav_orders') }}</h1>
+{% if orders %}
+<section class="card account-card">{% include "account/_order_list.html" %}</section>
+{% else %}
+<div class="empty-state card">
+  {{ icon('box', 48) }}
+  <h2>{{ t('account.no_orders') }}</h2>
+  <p class="muted">{{ t('account.no_orders_text') }}</p>
+  <a class="btn btn-primary" href="/products">{{ t('account.start_shopping') }}</a>
+</div>
+{% endif %}
+{% endblock %}

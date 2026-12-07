@@ -1,20 +1,29 @@
 {% extends "admin/base.html" %}
 {% block title %}Bulk inquiries{% endblock %}
 {% block content %}
-<div class="admin-head"><h1>Bulk inquiries</h1></div>
-<nav class="chips admin-tabs" aria-label="Filter by status">
-  <a class="chip chip-small" href="/admin/inquiries" {% if not status %}aria-current="true"{% endif %}>All</a>
-  {% for s in statuses %}<a class="chip chip-small" href="/admin/inquiries?status={{ s }}" {% if status == s %}aria-current="true"{% endif %}>{{ s | capitalize }}</a>{% endfor %}
+<div class="adm-head"><div><h1>Bulk inquiries</h1><p>Hotels, restaurants and shops asking for wholesale prices. Call them back at their preferred time.</p></div></div>
+<nav class="a-tabs" aria-label="Filter by status">
+  <a href="/admin/inquiries" {% if not status %}aria-current="page"{% endif %}>All</a>
+  {% for s in statuses %}<a href="/admin/inquiries?status={{ s }}" {% if status == s %}aria-current="page"{% endif %}>{{ s | capitalize }}</a>{% endfor %}
 </nav>
-<div class="table-wrap"><table class="data-table">
-  <thead><tr><th>Received</th><th>Name</th><th>Needs</th><th>Call time</th><th>Status</th></tr></thead>
-  <tbody>
-  {% for i in inquiries %}
-  <tr><td>{{ i.created_at | nepal_date(True) }}</td>
-      <td><a href="/admin/inquiries/{{ i.id }}">{{ i.name }}</a>{% if i.business_name %}<br><small class="muted">{{ i.business_name }}</small>{% endif %}</td>
-      <td>{{ i.needs[:80] }}{% if i.needs | length > 80 %}…{% endif %}</td><td>{{ i.preferred_time | capitalize }}</td>
-      <td><span class="status-pill inq-{{ i.status }}">{{ i.status | capitalize }}</span></td></tr>
-  {% else %}<tr><td colspan="5" class="muted">No inquiries.</td></tr>{% endfor %}
-  </tbody>
-</table></div>
+<section class="a-card a-card-flush">
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>From</th><th>What they need</th><th>Call time</th><th class="num">Quote</th><th>Status</th><th class="actions"></th></tr></thead>
+    <tbody>
+    {% for i in inquiries %}
+      <tr>
+        <td><div class="cell-main"><span class="adm-avatar">{{ i.name[:1] }}</span><span><a href="/admin/inquiries/{{ i.id }}">{{ i.name }}</a>
+          <small>{% if i.business_name %}{{ i.business_name }} · {% endif %}<a href="tel:{{ i.phone }}">{{ i.phone }}</a> · {{ i.created_at | nepal_date }}</small></span></div></td>
+        <td>{{ i.needs[:90] }}{% if i.needs | length > 90 %}…{% endif %}{% if i.rough_quantity %}<br><small class="muted">{{ i.rough_quantity }}</small>{% endif %}</td>
+        <td><span class="tag">{{ icon('clock', 12) }} {{ i.preferred_time | capitalize }}</span></td>
+        <td class="num">{{ i.quotation_amount | rupees if i.quotation_amount is not none else '–' }}</td>
+        <td><span class="status-pill inq-{{ i.status }}">{{ i.status | capitalize }}</span></td>
+        <td class="actions"><a class="icon-btn" href="/admin/inquiries/{{ i.id }}" title="Open">{{ icon('chevron-right', 18) }}<span class="visually-hidden">Open inquiry from {{ i.name }}</span></a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="tbl-empty">{{ icon('inbox', 32) }}No inquiries here.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% endblock %}

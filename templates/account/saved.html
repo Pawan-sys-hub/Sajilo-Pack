@@ -1,0 +1,18 @@
+{% extends "account/_layout.html" %}
+{% from "partials/product_card.html" import product_card with context %}
+{% block title %}{{ t('account.nav_saved') }} | {{ t('site.name') }}{% endblock %}
+{% block account %}
+<h1>{{ t('account.nav_saved') }}</h1>
+{% if products %}
+<div class="product-grid product-grid-account">
+  {% for p in products %}{{ product_card(p) }}{% endfor %}
+</div>
+{% else %}
+<div class="empty-state card">
+  {{ icon('heart', 48) }}
+  <h2>{{ t('account.no_saved') }}</h2>
+  <p class="muted">{{ t('account.no_saved_text') }}</p>
+  <a class="btn btn-primary" href="/products">{{ t('account.start_shopping') }}</a>
+</div>
+{% endif %}
+{% endblock %}

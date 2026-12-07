@@ -1,0 +1,44 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ t('account.nav_profile') }} | {{ t('site.name') }}{% endblock %}
+{% macro field_error(name) %}{% if errors[name] %}<p class="field-error">{{ icon('alert', 14) }} {{ t(errors[name]) }}</p>{% endif %}{% endmacro %}
+{% block account %}
+<h1>{{ t('account.nav_profile') }}</h1>
+<section class="card account-card">
+  <h2>{{ t('account.your_details') }}</h2>
+  <form method="post" action="/account/profile" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field-row">
+      <div class="field"><label for="name">{{ t('account.name') }}</label>
+        <input id="name" name="name" maxlength="80" required autocomplete="name" value="{{ values.name }}">{{ field_error('name') }}</div>
+      <div class="field"><label for="phone-ro">{{ t('account.phone') }}</label>
+        <input id="phone-ro" value="{{ customer.phone }}" readonly aria-describedby="phone-ro-hint"><p class="hint" id="phone-ro-hint">{{ t('account.phone_fixed') }}</p></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="email">{{ t('account.email') }}</label>
+        <input id="email" name="email" type="email" maxlength="120" autocomplete="email" value="{{ values.email }}">{{ field_error('email') }}</div>
+      <div class="field"><label for="business_name">{{ t('account.business') }}</label>
+        <input id="business_name" name="business_name" maxlength="120" value="{{ values.business_name }}"></div>
+    </div>
+    <button type="submit" class="btn btn-primary">{{ icon('check', 18) }} {{ t('account.save') }}</button>
+  </form>
+</section>
+
+<section class="card account-card">
+  <div class="card-head-row"><h2>{{ t('account.password') }}</h2><a class="btn btn-ghost" href="/account/password">{{ icon('key', 18) }} {{ t('account.change_password') }}</a></div>
+  <p class="muted small">{{ t('account.password_change_note') }}</p>
+</section>
+
+<section class="card account-card danger-card" id="delete">
+  <h2>{{ t('account.delete_title') }}</h2>
+  <p class="muted">{{ t('account.delete_text') }}</p>
+  <details>
+    <summary class="btn btn-danger">{{ icon('trash', 18) }} {{ t('account.delete_button') }}</summary>
+    <form method="post" action="/account/delete" class="delete-form" data-confirm="{{ t('account.delete_confirm') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label for="delete-password">{{ t('account.confirm_with_password') }}</label>
+        <input id="delete-password" name="password" type="password" required autocomplete="current-password"></div>
+      <button type="submit" class="btn btn-danger">{{ t('account.delete_forever') }}</button>
+    </form>
+  </details>
+</section>
+{% endblock %}

@@ -17,9 +17,11 @@ from app.main import app  # noqa: E402
 from app.security import hash_password, limiter  # noqa: E402
 
 ALL_TABLES = (
-    "order_items, orders, kit_items, kits, product_views, products, categories, "
-    "delivery_areas, settings, inquiries, admins"
+    "saved_items, customer_addresses, order_items, orders, customers, kit_items, kits, "
+    "product_views, products, categories, delivery_areas, settings, inquiries, admins"
 )
+CUSTOMER_PHONE = "9841234567"
+CUSTOMER_PASS = "momo and tea 2024"
 ADMIN_USER = "owner"
 ADMIN_PASS = "correct horse battery 42"
 
@@ -95,4 +97,27 @@ def admin_client(client, sample_db):
     response = client.post("/admin/login", data={"csrf_token": token, "username": ADMIN_USER,
                                                  "password": ADMIN_PASS}, follow_redirects=False)
     assert response.status_code == 303
+    return client
+
+
+def make_customer(conn, phone: str = CUSTOMER_PHONE, name: str = "Ram Bahadur", password: str = CUSTOMER_PASS) -> int:
+    """Create a customer account directly in the database. Returns its id."""
+    with conn.transaction():
+        return conn.execute(
+            "INSERT INTO customers (name, phone, password_hash) VALUES (%s, %s, %s) RETURNING id",
+            (name, phone, hash_password(password))).fetchone()["id"]
+
+
+def login_customer(client, phone: str = CUSTOMER_PHONE, password: str = CUSTOMER_PASS):
+    token = get_csrf(client, "/account/login")
+    return client.post("/account/login", data={"csrf_token": token, "phone": phone, "password": password},
+                       follow_redirects=False)
+
+
+@pytest.fixture
+def customer_client(client, sample_db):
+    """A client logged in as a customer (needed to check out)."""
+    make_customer(sample_db)
+    response = login_customer(client)
+    assert response.status_code == 303, response.text[:300]
     return client

@@ -1,80 +1,91 @@
 {% extends "admin/base.html" %}
-{% block title %}Settings{% endblock %}
+{% block title %}Shop settings{% endblock %}
 {% macro err(name) %}{% if errors[name] %}<p class="field-error">{{ icon('alert', 14) }} {{ errors[name] }}</p>{% endif %}{% endmacro %}
 {% block content %}
-<h1>Settings</h1>
+<div class="adm-head"><div><h1>Shop settings</h1><p>Details shown to customers, order rules, delivery areas and categories.</p></div></div>
+<nav class="settings-nav" aria-label="Settings sections">
+  <a href="#shop">{{ icon('store', 16) }} Shop details</a><a href="#rules">{{ icon('cash', 16) }} Order rules</a>
+  <a href="#areas">{{ icon('truck', 16) }} Delivery areas</a><a href="#categories">{{ icon('grid', 16) }} Categories</a>
+</nav>
 {% if errors %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} Please fix the marked fields.</p>{% endif %}
 <form method="post" action="/admin/settings">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <div class="admin-form-grid">
-    <section class="admin-card">
-      <h2>Shop details (shown on every page)</h2>
+  <div class="a-grid a-grid-side">
+    <section class="a-card" id="shop">
+      <div class="form-section-title"><span class="kpi-icon">{{ icon('store', 18) }}</span><h2>Shop details</h2></div>
+      <p class="a-sub">Shown in the footer of every page and on order slips.</p>
       <div class="field"><label for="shop_legal_name">Legal name *</label><input id="shop_legal_name" name="shop_legal_name" maxlength="300" value="{{ values.shop_legal_name }}">{{ err('shop_legal_name') }}</div>
       <div class="field-row">
-        <div class="field"><label for="shop_pan">PAN</label><input id="shop_pan" name="shop_pan" maxlength="300" value="{{ values.shop_pan }}"></div>
-        <div class="field"><label for="shop_phone">Phone</label><input id="shop_phone" name="shop_phone" maxlength="300" value="{{ values.shop_phone }}"></div>
+        <div class="field"><label for="shop_pan">PAN number</label><input id="shop_pan" name="shop_pan" maxlength="300" value="{{ values.shop_pan }}"></div>
+        <div class="field"><label for="shop_phone">Shop phone</label><input id="shop_phone" name="shop_phone" maxlength="300" value="{{ values.shop_phone }}"></div>
       </div>
       <div class="field"><label for="shop_address">Address</label><input id="shop_address" name="shop_address" maxlength="300" value="{{ values.shop_address }}"></div>
-      <div class="field"><label for="shop_email">Email</label><input id="shop_email" name="shop_email" type="email" maxlength="300" value="{{ values.shop_email }}">{{ err('shop_email') }}</div>
-      <div class="field"><label for="whatsapp_number">WhatsApp number (with 977, digits only)</label><input id="whatsapp_number" name="whatsapp_number" inputmode="numeric" maxlength="15" placeholder="9779800000000" value="{{ values.whatsapp_number }}">{{ err('whatsapp_number') }}</div>
+      <div class="field-row">
+        <div class="field"><label for="shop_email">Email</label><input id="shop_email" name="shop_email" type="email" maxlength="300" value="{{ values.shop_email }}">{{ err('shop_email') }}</div>
+        <div class="field"><label for="whatsapp_number">WhatsApp (with 977)</label><input id="whatsapp_number" name="whatsapp_number" inputmode="numeric" maxlength="15" placeholder="9779800000000" value="{{ values.whatsapp_number }}">{{ err('whatsapp_number') }}</div>
+      </div>
       <div class="field"><label for="google_maps_url">Google Maps link</label><input id="google_maps_url" name="google_maps_url" type="url" maxlength="300" placeholder="https://" value="{{ values.google_maps_url }}">{{ err('google_maps_url') }}</div>
-      <div class="field"><label for="google_business_url">Google Business Profile link</label><input id="google_business_url" name="google_business_url" type="url" maxlength="300" placeholder="https://" value="{{ values.google_business_url }}">{{ err('google_business_url') }}</div>
-      <div class="field"><label for="facebook_url">Facebook page link</label><input id="facebook_url" name="facebook_url" type="url" maxlength="300" placeholder="https://" value="{{ values.facebook_url }}">{{ err('facebook_url') }}</div>
+      <div class="field-row">
+        <div class="field"><label for="google_business_url">Google Business Profile</label><input id="google_business_url" name="google_business_url" type="url" maxlength="300" placeholder="https://" value="{{ values.google_business_url }}">{{ err('google_business_url') }}</div>
+        <div class="field"><label for="facebook_url">Facebook page</label><input id="facebook_url" name="facebook_url" type="url" maxlength="300" placeholder="https://" value="{{ values.facebook_url }}">{{ err('facebook_url') }}</div>
+      </div>
     </section>
-    <section class="admin-card">
-      <h2>Order rules</h2>
-      <div class="field"><label for="min_order">Minimum order (Rs, 0 = none)</label><input id="min_order" name="min_order" type="number" min="0" step="1" value="{{ values.min_order }}">{{ err('min_order') }}</div>
-      <div class="field"><label for="free_delivery_over">Free delivery from (Rs, 0 = never free)</label><input id="free_delivery_over" name="free_delivery_over" type="number" min="0" step="1" value="{{ values.free_delivery_over }}">{{ err('free_delivery_over') }}</div>
-      <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('check', 20) }} Save settings</button>
-    </section>
+    <div class="a-stack">
+      <section class="a-card" id="rules">
+        <div class="form-section-title"><span class="kpi-icon kpi-green">{{ icon('cash', 18) }}</span><h2>Order rules</h2></div>
+        <div class="field"><label for="min_order">Minimum order (Rs)</label><input id="min_order" name="min_order" type="number" min="0" step="1" value="{{ values.min_order }}" aria-describedby="min-hint"><p class="hint" id="min-hint">0 = no minimum.</p>{{ err('min_order') }}</div>
+        <div class="field"><label for="free_delivery_over">Free delivery from (Rs)</label><input id="free_delivery_over" name="free_delivery_over" type="number" min="0" step="1" value="{{ values.free_delivery_over }}" aria-describedby="free-hint"><p class="hint" id="free-hint">0 = delivery is never free.</p>{{ err('free_delivery_over') }}</div>
+      </section>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('check', 18) }} Save shop details and rules</button>
+    </div>
   </div>
 </form>
 
-<section class="admin-card" id="areas">
-  <h2>Delivery areas and fees</h2>
-  <div class="table-wrap"><table class="data-table settings-table">
-    <thead><tr><th>Name (English)</th><th>Name (Nepali)</th><th>Fee (Rs)</th><th>Order</th><th>Active</th><th></th></tr></thead>
-    <tbody>
+<div class="a-grid a-grid-2 spacer-top">
+  <section class="a-card" id="areas">
+    <div class="form-section-title"><span class="kpi-icon kpi-blue">{{ icon('truck', 18) }}</span><h2>Delivery areas and fees</h2></div>
+    <p class="a-sub">Name, Nepali name, fee (Rs), position. Untick "active" to stop delivering there.</p>
+    <div class="settings-rows">
       {% for a in areas %}
-      <tr><td colspan="6"><form method="post" action="/admin/settings/areas" class="inline-row">
+      <form method="post" action="/admin/settings/areas" class="inline-row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ a.id }}">
         <label class="visually-hidden" for="a{{ a.id }}en">Name</label><input id="a{{ a.id }}en" name="name_en" value="{{ a.name_en }}" maxlength="80">
         <label class="visually-hidden" for="a{{ a.id }}ne">Nepali name</label><input id="a{{ a.id }}ne" name="name_ne" value="{{ a.name_ne }}" maxlength="80" lang="ne">
         <label class="visually-hidden" for="a{{ a.id }}fee">Fee</label><input id="a{{ a.id }}fee" name="fee" type="number" min="0" value="{{ a.fee }}">
-        <label class="visually-hidden" for="a{{ a.id }}so">Order</label><input id="a{{ a.id }}so" name="sort_order" type="number" value="{{ a.sort_order }}">
-        <label class="check"><input type="checkbox" name="is_active" {% if a.is_active %}checked{% endif %}> <span class="visually-hidden">Active</span></label>
-        <button type="submit" class="btn btn-small">Save</button></form></td></tr>
+        <label class="visually-hidden" for="a{{ a.id }}so">Position</label><input id="a{{ a.id }}so" name="sort_order" type="number" value="{{ a.sort_order }}">
+        <label class="check"><input type="checkbox" name="is_active" {% if a.is_active %}checked{% endif %}> Active</label>
+        <button type="submit" class="btn btn-small">Save</button></form>
       {% endfor %}
-      <tr><td colspan="6"><form method="post" action="/admin/settings/areas" class="inline-row inline-row-new">
+      <form method="post" action="/admin/settings/areas" class="inline-row inline-row-new">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label class="visually-hidden" for="new-area-en">New area name</label><input id="new-area-en" name="name_en" placeholder="New area" maxlength="80">
         <label class="visually-hidden" for="new-area-ne">Nepali name</label><input id="new-area-ne" name="name_ne" placeholder="Nepali name" maxlength="80" lang="ne">
         <label class="visually-hidden" for="new-area-fee">Fee</label><input id="new-area-fee" name="fee" type="number" min="0" placeholder="Fee">
-        <label class="visually-hidden" for="new-area-so">Order</label><input id="new-area-so" name="sort_order" type="number" value="0">
-        <label class="check"><input type="checkbox" name="is_active" checked> <span class="visually-hidden">Active</span></label>
-        <button type="submit" class="btn btn-small btn-primary">{{ icon('plus', 16) }} Add</button></form></td></tr>
-    </tbody>
-  </table></div>
-</section>
-
-<section class="admin-card" id="categories">
-  <h2>Categories</h2>
-  <div class="table-wrap"><table class="data-table settings-table"><tbody>
-    {% for c in categories %}
-    <tr><td><form method="post" action="/admin/settings/categories" class="inline-row">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ c.id }}">
-      <label class="visually-hidden" for="c{{ c.id }}en">Name</label><input id="c{{ c.id }}en" name="name_en" value="{{ c.name_en }}" maxlength="80">
-      <label class="visually-hidden" for="c{{ c.id }}ne">Nepali name</label><input id="c{{ c.id }}ne" name="name_ne" value="{{ c.name_ne }}" maxlength="80" lang="ne">
-      <label class="visually-hidden" for="c{{ c.id }}so">Order</label><input id="c{{ c.id }}so" name="sort_order" type="number" value="{{ loop.index }}">
-      <span class="muted small">{{ c.product_count }} products</span>
-      <button type="submit" class="btn btn-small">Save</button></form></td></tr>
-    {% endfor %}
-    <tr><td><form method="post" action="/admin/settings/categories" class="inline-row inline-row-new">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="visually-hidden" for="new-cat-en">New category</label><input id="new-cat-en" name="name_en" placeholder="New category" maxlength="80">
-      <label class="visually-hidden" for="new-cat-ne">Nepali name</label><input id="new-cat-ne" name="name_ne" placeholder="Nepali name" maxlength="80" lang="ne">
-      <label class="visually-hidden" for="new-cat-so">Order</label><input id="new-cat-so" name="sort_order" type="number" value="{{ categories | length + 1 }}">
-      <button type="submit" class="btn btn-small btn-primary">{{ icon('plus', 16) }} Add</button></form></td></tr>
-  </tbody></table></div>
-</section>
+        <label class="visually-hidden" for="new-area-so">Position</label><input id="new-area-so" name="sort_order" type="number" value="0">
+        <label class="check"><input type="checkbox" name="is_active" checked> Active</label>
+        <button type="submit" class="btn btn-small btn-primary">{{ icon('plus', 14) }} Add</button></form>
+    </div>
+  </section>
+  <section class="a-card" id="categories">
+    <div class="form-section-title"><span class="kpi-icon kpi-violet">{{ icon('grid', 18) }}</span><h2>Categories</h2></div>
+    <p class="a-sub">Name, Nepali name and position in the menu.</p>
+    <div class="settings-rows">
+      {% for c in categories %}
+      <form method="post" action="/admin/settings/categories" class="inline-row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ c.id }}">
+        <label class="visually-hidden" for="c{{ c.id }}en">Name</label><input id="c{{ c.id }}en" name="name_en" value="{{ c.name_en }}" maxlength="80">
+        <label class="visually-hidden" for="c{{ c.id }}ne">Nepali name</label><input id="c{{ c.id }}ne" name="name_ne" value="{{ c.name_ne }}" maxlength="80" lang="ne">
+        <label class="visually-hidden" for="c{{ c.id }}so">Position</label><input id="c{{ c.id }}so" name="sort_order" type="number" value="{{ loop.index }}">
+        <span class="tag">{{ c.product_count }} products</span>
+        <button type="submit" class="btn btn-small">Save</button></form>
+      {% endfor %}
+      <form method="post" action="/admin/settings/categories" class="inline-row inline-row-new">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="visually-hidden" for="new-cat-en">New category</label><input id="new-cat-en" name="name_en" placeholder="New category" maxlength="80">
+        <label class="visually-hidden" for="new-cat-ne">Nepali name</label><input id="new-cat-ne" name="name_ne" placeholder="Nepali name" maxlength="80" lang="ne">
+        <label class="visually-hidden" for="new-cat-so">Position</label><input id="new-cat-so" name="sort_order" type="number" value="{{ categories | length + 1 }}">
+        <button type="submit" class="btn btn-small btn-primary">{{ icon('plus', 14) }} Add</button></form>
+    </div>
+  </section>
+</div>
 {% endblock %}

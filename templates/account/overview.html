@@ -1,0 +1,49 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ t('account.nav_overview') }} | {{ t('site.name') }}{% endblock %}
+{% block account %}
+<div class="account-hello">
+  <div>
+    <p class="eyebrow">{{ icon('sparkle', 16) }} {{ t('account.my_account') }}</p>
+    <h1>{{ t('account.hello', name=customer.name.split(' ')[0]) }}</h1>
+    <p class="muted">{{ t('account.member_since', date=customer.created_at | nepal_date) }}</p>
+  </div>
+  <a class="btn btn-primary" href="/products">{{ icon('cart', 20) }} {{ t('account.shop_now') }}</a>
+</div>
+
+<div class="account-stats">
+  <a class="account-stat" href="/account/orders"><span>{{ icon('list', 22) }}</span><strong>{{ stats.orders }}</strong><small>{{ t('account.stat_orders') }}</small></a>
+  <a class="account-stat" href="/account/orders"><span>{{ icon('truck', 22) }}</span><strong>{{ stats.active }}</strong><small>{{ t('account.stat_active') }}</small></a>
+  <a class="account-stat" href="/account/saved"><span>{{ icon('heart', 22) }}</span><strong>{{ saved_count }}</strong><small>{{ t('account.stat_saved') }}</small></a>
+  <div class="account-stat"><span>{{ icon('cash', 22) }}</span><strong>{{ stats.spent | rupees }}</strong><small>{{ t('account.stat_spent') }}</small></div>
+</div>
+
+<section class="card account-card">
+  <div class="card-head-row"><h2>{{ t('account.recent_orders') }}</h2>{% if recent %}<a class="link-arrow" href="/account/orders">{{ t('account.all_orders') }} {{ icon('arrow-right', 16) }}</a>{% endif %}</div>
+  {% if recent %}
+    {% include "account/_order_list.html" %}
+  {% else %}
+    <div class="empty-mini">{{ icon('box', 32) }}<p>{{ t('account.no_orders') }}</p><a class="btn btn-ghost" href="/products">{{ t('account.start_shopping') }}</a></div>
+  {% endif %}
+</section>
+
+<div class="account-two">
+  <section class="card account-card">
+    <div class="card-head-row"><h2>{{ t('account.default_address') }}</h2><a class="link-arrow" href="/account/addresses">{{ t('account.manage') }} {{ icon('arrow-right', 16) }}</a></div>
+    {% if default_address %}
+      {% set a = default_address %}
+      <address class="address-text"><strong>{{ a.recipient }}</strong><br>{{ a.address }}{% if a.landmark %}<br><span class="muted">{{ a.landmark }}</span>{% endif %}<br>{{ loc(a, 'area_name') }} · {{ a.phone }}</address>
+    {% else %}
+      <p class="muted">{{ t('account.no_address') }}</p>
+      <a class="btn btn-ghost" href="/account/addresses/new">{{ icon('plus', 18) }} {{ t('account.add_address') }}</a>
+    {% endif %}
+  </section>
+  <section class="card account-card">
+    <div class="card-head-row"><h2>{{ t('account.need_help') }}</h2></div>
+    <p class="muted">{{ t('account.need_help_text') }}</p>
+    <div class="button-row">
+      {% if shop.whatsapp_number %}<a class="btn btn-whatsapp" href="{{ whatsapp_link(shop.whatsapp_number, t('wa.order_help')) }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} WhatsApp</a>{% endif %}
+      <a class="btn btn-ghost" href="/bulk">{{ icon('building', 18) }} {{ t('nav.bulk') }}</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

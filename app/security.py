@@ -41,10 +41,10 @@ def verify_password(password: str, stored: str) -> bool:
 DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
-def password_problem(password: str, username: str = "") -> str | None:
+def password_problem(password: str, username: str = "", min_length: int = PASSWORD_MIN_LENGTH) -> str | None:
     """Returns an error message, or None if the password is strong enough."""
-    if len(password) < PASSWORD_MIN_LENGTH:
-        return f"Password must be at least {PASSWORD_MIN_LENGTH} characters."
+    if len(password) < min_length:
+        return f"Password must be at least {min_length} characters."
     if len(password) > PASSWORD_MAX_LENGTH:
         return f"Password must be at most {PASSWORD_MAX_LENGTH} characters."
     if not re.search(r"[A-Za-z]", password) or not re.search(r"[0-9]", password):
@@ -109,6 +109,8 @@ LIMITS = {
     "inquiry": (5, 600),
     "status": (10, 600),
     "login": (10, 900),
+    "customer_login": (10, 900),
+    "signup": (5, 3600),
 }
 
 
@@ -156,6 +158,7 @@ def parse_int(value, default: int = 0, low: int = 0, high: int = 10_000_000) -> 
 
 def safe_next(path: str, fallback: str = "/") -> str:
     """Only allow redirects to our own pages (blocks //evil.com and https://...)."""
-    if path and path.startswith("/") and not path.startswith("//") and "\\" not in path:
+    if (path and path.startswith("/") and not path.startswith("//") and "\\" not in path
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in path)):  # tabs/newlines: "/\t/evil"
         return path
     return fallback

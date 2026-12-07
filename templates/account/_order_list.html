@@ -1,0 +1,19 @@
+{# List of orders (expects `recent` or `orders`). #}
+<ul class="order-list">
+  {% for o in (orders if orders is defined else recent) %}
+  <li>
+    <a class="order-row" href="/account/orders/{{ o.code }}">
+      <span class="order-row-icon">{{ icon('box', 22) }}</span>
+      <span class="order-row-main">
+        <strong>{{ o.code }}</strong>
+        <small>{{ o.created_at | nepal_date(True) }} · {{ t('account.items', count=o.item_count) }}</small>
+      </span>
+      <span class="order-row-end">
+        <strong>{{ o.total | rupees }}</strong>
+        <span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span>
+      </span>
+      {{ icon('chevron-right', 20) }}
+    </a>
+  </li>
+  {% endfor %}
+</ul>

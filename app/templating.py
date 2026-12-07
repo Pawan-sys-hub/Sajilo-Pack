@@ -10,7 +10,7 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
-from app import cart, site_settings
+from app import accounts, cart, site_settings
 from app.catalog import list_categories, stock_status
 from app.config import BASE_DIR, settings
 from app.db import get_conn
@@ -30,10 +30,16 @@ DEFAULT_PLACEHOLDER = "/static/img/placeholder.svg"
 
 def site_context(request: Request) -> dict:
     """Values every page needs: shop details, settings, cart count, CSRF token."""
+    customer, saved = None, set()
     try:
         with get_conn() as conn:
             shop = site_settings.get_all(conn)
             nav_categories = list_categories(conn)
+        if "session" in request.scope and not request.url.path.startswith("/admin"):
+            customer = accounts.current_customer(request)
+            if customer:
+                with get_conn() as conn:
+                    saved = accounts.saved_ids(conn, customer["id"])
     except Exception:
         # Database down: still render the page (e.g. an error page) with .env values.
         shop, nav_categories = site_settings.fallback(), []
@@ -41,6 +47,8 @@ def site_context(request: Request) -> dict:
     return {
         "shop": shop,
         "nav_categories": nav_categories,
+        "customer": customer,          # logged-in customer (None if not logged in)
+        "saved_ids": saved,            # product ids the customer saved
         "lang": current_lang.get(),
         "cart_count": cart.count_items(request) if "session" in request.scope else 0,
         "csrf_token": csrf_token(request) if "session" in request.scope else "",

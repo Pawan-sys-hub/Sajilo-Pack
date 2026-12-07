@@ -4,7 +4,7 @@
   <a href="/" {% if current_path == '/' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ t('nav.home') }}</span></a>
   <a href="/products" {% if current_path.startswith('/products') %}aria-current="page"{% endif %}>{{ icon('grid') }}<span>{{ t('nav.products') }}</span></a>
   <a href="/kits" {% if current_path.startswith('/kits') %}aria-current="page"{% endif %}>{{ icon('box') }}<span>{{ t('nav.kits_short') }}</span></a>
-  <a href="/order-status" {% if current_path.startswith('/order') %}aria-current="page"{% endif %}>{{ icon('truck') }}<span>{{ t('nav.track_short') }}</span></a>
+  <a href="/account" {% if current_path.startswith('/account') %}aria-current="page"{% endif %}>{{ icon('user') }}<span>{{ t('nav.account') if customer else t('nav.login') }}</span></a>
   <a href="/cart" class="bottom-cart" {% if current_path.startswith('/cart') or current_path.startswith('/checkout') %}aria-current="page"{% endif %}>
     <span class="bottom-cart-icon">{{ icon('cart') }}<span class="cart-count" data-cart-count {% if not cart_count %}hidden{% endif %}>{{ cart_count }}</span></span>
     <span>{{ t('nav.cart') }}</span>

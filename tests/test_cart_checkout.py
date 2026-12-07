@@ -1,6 +1,23 @@
 """Cart, delivery rules, checkout, price tampering, confirmation, slip."""
 
-from tests.conftest import csrf_from, get_csrf, product_id
+import pytest
+
+from tests.conftest import CUSTOMER_PHONE, csrf_from, get_csrf, login_customer, make_customer, product_id
+
+
+@pytest.fixture
+def client(client, sample_db):
+    """In this file every shopper is logged in (checkout needs an account)."""
+    make_customer(sample_db)
+    assert login_customer(client).status_code == 303
+    return client
+
+
+def ensure_logged_in(client, conn):
+    """Log this client in as the test customer (creating the account if needed)."""
+    if not conn.execute("SELECT 1 FROM customers WHERE phone = %s", (CUSTOMER_PHONE,)).fetchone():
+        make_customer(conn)
+    assert login_customer(client).status_code == 303
 
 
 def add(client, token, pid, qty=1, **extra):
@@ -213,10 +230,13 @@ def test_stock_change_before_order_is_caught(client, sample_db):
 
 # ---------- After the order ----------
 
-def place_order(client, conn):
+def place_order(client, conn, **overrides):
+    """Log in (if needed), put 2 buckets in the cart and check out. Returns the order code."""
+    ensure_logged_in(client, conn)
     token = get_csrf(client)
     add(client, token, product_id(conn, "sample-bucket"), 2)
-    response = checkout(client, conn)
+    response = checkout(client, conn, **overrides)
+    assert response.status_code == 303, response.text[:500]
     return response.headers["location"].split("/")[2]
 
 

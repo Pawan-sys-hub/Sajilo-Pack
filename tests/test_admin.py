@@ -8,10 +8,9 @@ from tests.test_cart_checkout import add, checkout
 
 
 def place(client_conn_pair):
+    from tests.test_cart_checkout import place_order
     shopper, conn = client_conn_pair
-    token = get_csrf(shopper)
-    add(shopper, token, product_id(conn, "sample-bucket"), 2)
-    return checkout(shopper, conn).headers["location"].split("/")[2]
+    return place_order(shopper, conn)
 
 
 def test_every_admin_page_loads(admin_client, sample_db):

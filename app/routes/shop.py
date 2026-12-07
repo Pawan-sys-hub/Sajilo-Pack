@@ -5,7 +5,8 @@ import re
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from app import cart, kits, orders, site_settings
+from app import accounts, cart, kits, orders, site_settings
+from app.accounts import current_customer, require_customer
 from app.db import get_conn
 from app.i18n import translate
 from app.routes.helpers import checked_form, flash, redirect, wants_json
@@ -86,15 +87,30 @@ async def kit_add(request: Request, kit_id: int):
     return redirect("/cart")
 
 
-# ---------- Checkout ----------
+# ---------- Checkout (customers must be logged in) ----------
 
-def _checkout_page(request: Request, conn, values: dict, errors: dict, status: int = 200):
+NEW_ADDRESS = "new"
+
+
+def _checkout_page(request: Request, conn, customer: dict, values: dict, errors: dict, status: int = 200):
     raw = cart.get_raw(request)
-    area_id = parse_int(values.get("area"), default=0, low=1) or None
+    saved = accounts.addresses(conn, customer["id"])
+    areas = site_settings.delivery_areas(conn)
+    # Which address is chosen: the form's choice, else the default saved one, else "new".
+    choice = values.get("address_id") or (str(saved[0]["id"]) if saved and saved[0]["area_active"] else NEW_ADDRESS)
+    area_id = None
+    chosen = next((a for a in saved if str(a["id"]) == choice), None)
+    if chosen and chosen["area_active"]:
+        area_id = chosen["area_id"]
+    elif choice == NEW_ADDRESS:
+        area_id = parse_int(values.get("area"), default=0, low=1) or None
     summary = cart.build(conn, raw, area_id)
+    if choice == NEW_ADDRESS and not values.get("name"):
+        values = {**values, "name": customer["name"], "phone_raw": customer["phone"]}
     return templates.TemplateResponse(
         request, "checkout.html",
-        {"cart": summary, "areas": site_settings.delivery_areas(conn), "values": values, "errors": errors},
+        {"cart": summary, "areas": areas, "saved_addresses": saved, "choice": choice,
+         "values": values, "errors": errors, "customer": customer},
         status_code=status,
     )
 
@@ -103,12 +119,17 @@ def _checkout_page(request: Request, conn, values: dict, errors: dict, status: i
 def checkout_page(request: Request):
     if not cart.get_raw(request):
         return redirect("/cart")
+    customer = current_customer(request)
+    if customer is None:
+        flash(request, "account.login_to_order")
+        return redirect("/account/login?next=/checkout")
+    customer = require_customer(request)
     with get_conn() as conn:
-        return _checkout_page(request, conn, {}, {})
+        return _checkout_page(request, conn, customer, {}, {})
 
 
 def validate_customer(form, areas: list[dict]) -> tuple[dict, dict]:
-    """Check the checkout form. Returns (clean values, errors by field)."""
+    """Check a new delivery address typed at checkout. Returns (clean values, errors by field)."""
     values = {
         "name": clean_text(form.get("name"), 80),
         "phone_raw": clean_text(form.get("phone"), 20),
@@ -135,6 +156,7 @@ def validate_customer(form, areas: list[dict]) -> tuple[dict, dict]:
 
 @router.post("/checkout")
 async def checkout_submit(request: Request):
+    customer = require_customer(request)
     form = await checked_form(request)
 
     # Honeypot: real people never see or fill the "website" field; bots do.
@@ -149,7 +171,23 @@ async def checkout_submit(request: Request):
 
     with get_conn() as conn:
         areas = site_settings.delivery_areas(conn)
-        values, errors = validate_customer(form, areas)
+        choice = clean_text(form.get("address_id"), 12) or NEW_ADDRESS
+        if choice == NEW_ADDRESS:
+            values, errors = validate_customer(form, areas)
+        else:
+            # A saved address: it must belong to THIS customer and its area must still be served.
+            saved = accounts.get_address(conn, customer["id"], parse_int(choice, default=0, low=1))
+            area = next((a for a in areas if saved and a["id"] == saved["area_id"]), None)
+            values = {"note": clean_text(form.get("note"), 500), "area_row": area}
+            errors = {}
+            if not saved:
+                errors["address_id"] = "checkout.err_address"
+            elif not area:
+                errors["address_id"] = "checkout.err_area"
+            else:
+                values.update(name=saved["recipient"], phone=saved["phone"], address=saved["address"],
+                              landmark=saved["landmark"])
+        values["address_id"] = choice
         shop = site_settings.get_all(conn)
         summary = cart.build(conn, raw, values["area_row"]["id"] if values["area_row"] else None)
         if summary["problems"] or summary["has_line_problems"]:
@@ -157,16 +195,22 @@ async def checkout_submit(request: Request):
         elif summary["below_minimum"]:
             errors["cart"] = "checkout.err_minimum"
         if errors:
-            return _checkout_page(request, conn, values, errors, status=400)
+            return _checkout_page(request, conn, customer, values, errors, status=400)
 
         try:
             # NOTE: only the cart quantities and customer details are passed in.
             # Prices, totals and the delivery fee are calculated inside place().
-            code = orders.place(conn, values, raw, values["area_row"],
+            code = orders.place(conn, {**values, "customer_id": customer["id"]}, raw, values["area_row"],
                                 shop["min_order"], shop["free_delivery_over"])
         except orders.OrderError:
             errors["cart"] = "checkout.err_cart"
-            return _checkout_page(request, conn, values, errors, status=400)
+            return _checkout_page(request, conn, customer, values, errors, status=400)
+
+        if choice == NEW_ADDRESS and form.get("save_address") == "on":
+            accounts.save_address(conn, customer["id"], {
+                "label": "", "recipient": values["name"], "phone": values["phone"],
+                "area_id": values["area_row"]["id"], "address": values["address"],
+                "landmark": values["landmark"], "is_default": False})
 
     cart.save_raw(request, {})
     _remember_order(request, code)
@@ -177,10 +221,12 @@ async def checkout_submit(request: Request):
 
 def _my_order_or_404(request: Request, conn, code: str) -> tuple[dict, list[dict]]:
     """Only the browser that placed (or looked up) an order can see its pages."""
-    if not CODE_PATTERN.match(code) or not _is_my_order(request, code):
+    if not CODE_PATTERN.match(code):
         raise HTTPException(status_code=404)
     order = orders.get_by_code(conn, code)
-    if not order:
+    customer = current_customer(request)
+    mine = _is_my_order(request, code) or (customer and order and order["customer_id"] == customer["id"])
+    if not order or not mine:
         raise HTTPException(status_code=404)
     return order, orders.items(conn, order["id"])
 

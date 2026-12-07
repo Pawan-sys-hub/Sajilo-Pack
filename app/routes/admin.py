@@ -11,9 +11,10 @@ from fastapi.responses import Response
 from app import auth, catalog, images, kits, orders, site_settings
 from app.auth import require_admin
 from app.db import get_conn
+from app.i18n import translate
 from app.routes.helpers import checked_form, flash, redirect
-from app.security import (clean_text, hash_password, parse_int, password_problem,
-                          rate_limited, verify_password)
+from app.security import (clean_text, hash_password, normalize_phone, parse_int, password_problem,
+                          rate_limited, safe_next, verify_password)
 from app.templating import NEPAL_TZ, templates
 
 router = APIRouter(prefix="/admin")
@@ -77,6 +78,35 @@ async def logout(request: Request):
     return redirect("/admin/login")
 
 
+# ---------- Sidebar counters (shown on every admin page) ----------
+
+def admin_badges() -> dict:
+    """Small numbers next to menu items: work waiting for the shop."""
+    try:
+        with get_conn() as conn:
+            return conn.execute(
+                """SELECT (SELECT COUNT(*) FROM orders WHERE status = 'new') AS orders,
+                          (SELECT COUNT(*) FROM inquiries WHERE status = 'new') AS inquiries,
+                          (SELECT COUNT(*) FROM products WHERE is_visible
+                               AND stock_qty <= low_stock_threshold AND NOT bulk_only) AS low_stock"""
+            ).fetchone()
+    except Exception:
+        return {"orders": 0, "inquiries": 0, "low_stock": 0}
+
+
+templates.env.globals["admin_badges"] = admin_badges
+
+NEPAL_TODAY = "(now() AT TIME ZONE 'Asia/Kathmandu')::date"
+NEPAL_DAY = "(created_at AT TIME ZONE 'Asia/Kathmandu')::date"
+
+
+def _change(now: int, before: int) -> int | None:
+    """Percent change, or None when there is nothing to compare with."""
+    if not before:
+        return None
+    return round((now - before) * 100 / before)
+
+
 # ---------- Dashboard ----------
 
 @router.get("")
@@ -84,55 +114,144 @@ def dashboard(request: Request):
     admin = require_admin(request)
     with get_conn() as conn:
         stats = conn.execute(
-            """SELECT
+            f"""SELECT
                  COUNT(*) FILTER (WHERE status = 'new') AS new_orders,
-                 COUNT(*) FILTER (WHERE (created_at AT TIME ZONE 'Asia/Kathmandu')::date
-                                        = (now() AT TIME ZONE 'Asia/Kathmandu')::date) AS today_orders,
-                 COALESCE(SUM(total) FILTER (WHERE status <> 'cancelled'
-                     AND (created_at AT TIME ZONE 'Asia/Kathmandu')::date
-                         = (now() AT TIME ZONE 'Asia/Kathmandu')::date), 0) AS today_value,
-                 COUNT(*) FILTER (WHERE status IN ('confirmed', 'out_for_delivery')) AS in_progress
+                 COUNT(*) FILTER (WHERE status IN ('confirmed', 'out_for_delivery')) AS in_progress,
+                 COUNT(*) FILTER (WHERE {NEPAL_DAY} = {NEPAL_TODAY}) AS today_orders,
+                 COALESCE(SUM(total) FILTER (WHERE status <> 'cancelled' AND {NEPAL_DAY} = {NEPAL_TODAY}), 0) AS today_value,
+                 COALESCE(SUM(total) FILTER (WHERE status <> 'cancelled' AND {NEPAL_DAY} = {NEPAL_TODAY} - 1), 0) AS yesterday_value,
+                 COALESCE(SUM(total) FILTER (WHERE status <> 'cancelled' AND {NEPAL_DAY} > {NEPAL_TODAY} - 30), 0) AS month_value,
+                 COALESCE(SUM(total) FILTER (WHERE status <> 'cancelled' AND {NEPAL_DAY} <= {NEPAL_TODAY} - 30
+                                             AND {NEPAL_DAY} > {NEPAL_TODAY} - 60), 0) AS prev_month_value,
+                 COUNT(*) FILTER (WHERE status <> 'cancelled' AND {NEPAL_DAY} > {NEPAL_TODAY} - 30) AS month_orders
                FROM orders"""
         ).fetchone()
-        stats["pending_inquiries"] = conn.execute(
-            "SELECT COUNT(*) AS n FROM inquiries WHERE status = 'new'").fetchone()["n"]
-        low_stock = conn.execute(
-            """SELECT id, name_en, stock_qty, low_stock_threshold, unit FROM products
-               WHERE stock_qty <= low_stock_threshold AND is_visible
-               ORDER BY stock_qty, name_en LIMIT 20"""
+        stats.update(conn.execute(
+            """SELECT COUNT(*) AS customers,
+                      COUNT(*) FILTER (WHERE created_at > now() - interval '7 days') AS new_customers
+               FROM customers""").fetchone())
+        stats.update(conn.execute(
+            """SELECT COUNT(*) FILTER (WHERE status = 'new') AS pending_inquiries FROM inquiries""").fetchone())
+        stats.update(conn.execute(
+            """SELECT COUNT(*) FILTER (WHERE stock_qty = 0) AS out_of_stock,
+                      COUNT(*) FILTER (WHERE stock_qty > 0 AND stock_qty <= low_stock_threshold) AS low_stock
+               FROM products WHERE is_visible AND NOT bulk_only""").fetchone())
+        stats["today_change"] = _change(stats["today_value"], stats["yesterday_value"])
+        stats["month_change"] = _change(stats["month_value"], stats["prev_month_value"])
+        stats["average"] = round(stats["month_value"] / stats["month_orders"]) if stats["month_orders"] else 0
+
+        rows = conn.execute(
+            f"""SELECT {NEPAL_DAY} AS day, COUNT(*) AS orders, SUM(total) AS value
+                FROM orders WHERE status <> 'cancelled' AND {NEPAL_DAY} > {NEPAL_TODAY} - 14
+                GROUP BY day"""
         ).fetchall()
+        by_day = {r["day"]: r for r in rows}
+        today = datetime.now(NEPAL_TZ).date()
+        series = [{"day": d, "orders": by_day[d]["orders"] if d in by_day else 0,
+                   "value": by_day[d]["value"] if d in by_day else 0}
+                  for d in (today - timedelta(days=i) for i in range(13, -1, -1))]
+        series_max = max((d["value"] for d in series), default=0) or 1
+
         recent = conn.execute(
-            "SELECT id, code, customer_name, total, status, created_at FROM orders ORDER BY id DESC LIMIT 8"
+            """SELECT o.id, o.code, o.customer_name, o.phone, o.total, o.status, o.created_at, o.delivery_area_name,
+                      (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
+               FROM orders o ORDER BY o.id DESC LIMIT 8"""
+        ).fetchall()
+        low_stock = conn.execute(
+            """SELECT p.id, p.name_en, p.stock_qty, p.low_stock_threshold, p.unit, p.image_path,
+                      c.slug AS category_slug
+               FROM products p JOIN categories c ON c.id = p.category_id
+               WHERE p.stock_qty <= p.low_stock_threshold AND p.is_visible AND NOT p.bulk_only
+               ORDER BY p.stock_qty, p.name_en LIMIT 6"""
+        ).fetchall()
+        top = conn.execute(
+            """SELECT oi.product_name, SUM(oi.quantity) AS qty, SUM(oi.line_total) AS value
+               FROM order_items oi JOIN orders o ON o.id = oi.order_id
+               WHERE o.status <> 'cancelled' AND o.created_at > now() - interval '30 days'
+               GROUP BY oi.product_name ORDER BY value DESC LIMIT 5"""
+        ).fetchall()
+        inquiries = conn.execute(
+            "SELECT id, name, business_name, needs, created_at FROM inquiries WHERE status = 'new' ORDER BY id DESC LIMIT 4"
         ).fetchall()
         sample_count = conn.execute("SELECT COUNT(*) AS n FROM products WHERE is_sample").fetchone()["n"]
-    return page(request, "dashboard", admin, stats=stats, low_stock=low_stock, recent=recent,
-                sample_count=sample_count)
+        shop = site_settings.get_all(conn)
+        area_count = len(site_settings.delivery_areas(conn))
+    setup = [  # "Getting ready" checklist until the shop is set up
+        ("Add your real products", sample_count == 0, "/admin/products?show=sample"),
+        ("Fill in shop legal name, PAN and phone", bool(shop["shop_pan"] and shop["shop_phone"]), "/admin/settings"),
+        ("Set a real WhatsApp number", "X" not in shop["whatsapp_number"] and bool(shop["whatsapp_number"]), "/admin/settings"),
+        ("Add delivery areas and fees", area_count > 0, "/admin/settings#areas"),
+    ]
+    return page(request, "dashboard", admin, stats=stats, series=series, series_max=series_max,
+                recent=recent, low_stock=low_stock, top=top, top_max=max((r["value"] for r in top), default=1) or 1,
+                inquiries=inquiries, sample_count=sample_count, setup=setup,
+                setup_done=sum(1 for _, done, _ in setup if done))
 
 
 # ---------- Products ----------
 
+PRODUCT_TABS = {  # tab name -> SQL condition
+    "": "TRUE",
+    "low": "p.stock_qty > 0 AND p.stock_qty <= p.low_stock_threshold",
+    "out": "p.stock_qty = 0",
+    "hidden": "NOT p.is_visible",
+    "sample": "p.is_sample",
+}
+
+
 @router.get("/products")
-def product_list(request: Request, q: str = "", show: str = ""):
+def product_list(request: Request, q: str = "", show: str = "", category: str = ""):
     admin = require_admin(request)
-    where, params = ["TRUE"], []
+    show = show if show in PRODUCT_TABS else ""
+    where, params = [PRODUCT_TABS[show]], []
     if q:
-        where.append("(p.name_en ILIKE %s OR p.slug ILIKE %s)")
+        where.append("(p.name_en ILIKE %s OR p.name_ne ILIKE %s OR p.slug ILIKE %s)")
         pattern = "%" + catalog.escape_like(q[:80]) + "%"
-        params += [pattern, pattern]
-    if show == "low":
-        where.append("p.stock_qty <= p.low_stock_threshold")
-    elif show == "hidden":
-        where.append("NOT p.is_visible")
-    elif show == "sample":
-        where.append("p.is_sample")
+        params += [pattern, pattern, pattern]
+    if category:
+        where.append("c.slug = %s")
+        params.append(category[:60])
     with get_conn() as conn:
         rows = conn.execute(
-            f"""SELECT p.*, c.name_en AS category_name, c.slug AS category_slug
+            f"""SELECT p.*, c.name_en AS category_name, c.slug AS category_slug,
+                       COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                                 WHERE oi.product_id = p.id AND o.status <> 'cancelled'
+                                   AND o.created_at > now() - interval '30 days'), 0) AS sold_30d
                 FROM products p JOIN categories c ON c.id = p.category_id
                 WHERE {" AND ".join(where)} ORDER BY c.sort_order, p.name_en""",
             params,
         ).fetchall()
-    return page(request, "products", admin, products=rows, q=q, show=show)
+        counts = conn.execute(
+            "SELECT " + ", ".join(f"COUNT(*) FILTER (WHERE {cond}) AS \"{name or 'all'}\""
+                                  for name, cond in PRODUCT_TABS.items()) + " FROM products p"
+        ).fetchone()
+        categories = catalog.list_categories(conn)
+    return page(request, "products", admin, products=rows, q=q, show=show, counts=counts,
+                categories=categories, category=category,
+                filters={"q": q, "show": show, "category": category})
+
+
+@router.post("/products/{product_id}/quick")
+async def product_quick(request: Request, product_id: int):
+    """Quick change from the product list: new stock number, or show/hide."""
+    require_admin(request)
+    form = await checked_form(request)
+    action = str(form.get("action", ""))
+    next_path = safe_next(str(form.get("next", "")), "/admin/products")
+    with get_conn() as conn:
+        if action == "stock":
+            stock = parse_int(form.get("stock_qty"), default=-1, low=0, high=10_000_000)
+            if stock < 0:
+                flash(request, "admin.bad_number", "error")
+                return redirect(next_path)
+            conn.execute("UPDATE products SET stock_qty = %s, updated_at = now() WHERE id = %s", (stock, product_id))
+        elif action == "toggle_visible":
+            conn.execute("UPDATE products SET is_visible = NOT is_visible, updated_at = now() WHERE id = %s",
+                         (product_id,))
+        else:
+            raise HTTPException(status_code=400)
+    flash(request, "admin.saved")
+    return redirect(next_path)
 
 
 def _product_form_page(request, admin, conn, product, values, errors, status_code=200):
@@ -291,6 +410,11 @@ def _order_filters(status: str, q: str, date_from: str, date_to: str):
     return " AND ".join(where), params
 
 
+# What the "next step" button on an order does.
+NEXT_STATUS = {"new": "confirmed", "confirmed": "out_for_delivery", "out_for_delivery": "delivered"}
+NEXT_LABEL = {"new": "Confirm", "confirmed": "Send out", "out_for_delivery": "Mark delivered"}
+
+
 @router.get("/orders")
 def order_list(request: Request, status: str = "", q: str = "", date_from: str = "", date_to: str = ""):
     admin = require_admin(request)
@@ -298,12 +422,20 @@ def order_list(request: Request, status: str = "", q: str = "", date_from: str =
     with get_conn() as conn:
         rows = conn.execute(
             f"""SELECT o.id, o.code, o.customer_name, o.phone, o.delivery_area_name, o.total,
-                       o.status, o.created_at
+                       o.status, o.created_at, o.customer_id,
+                       (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
                 FROM orders o WHERE {where} ORDER BY o.id DESC LIMIT 500""",
             params,
         ).fetchall()
+        # Tab counts ignore the status filter but keep search and dates.
+        count_where, count_params = _order_filters("", q, date_from, date_to)
+        counts = conn.execute(
+            f"""SELECT COUNT(*) AS all, {", ".join(f"COUNT(*) FILTER (WHERE status = '{s}') AS {s}" for s in orders.STATUSES)}
+                FROM orders o WHERE {count_where}""", count_params).fetchone()
     filters = {"status": status, "q": q, "date_from": date_from, "date_to": date_to}
-    return page(request, "orders", admin, orders=rows, filters=filters, statuses=orders.STATUSES)
+    return page(request, "orders", admin, orders=rows, statuses=orders.STATUSES, filters=filters, counts=counts,
+                next_status=NEXT_STATUS, next_label=NEXT_LABEL,
+                total_value=sum(o["total"] for o in rows if o["status"] != "cancelled"))
 
 
 def csv_safe(value) -> str:
@@ -347,7 +479,21 @@ def order_detail(request: Request, order_id: int):
         if not order:
             raise HTTPException(status_code=404)
         items = orders.items(conn, order_id)
-    return page(request, "order_detail", admin, order=order, items=items, statuses=orders.STATUSES)
+        customer = None
+        if order["customer_id"]:
+            customer = conn.execute(
+                """SELECT c.id, c.name, c.phone, c.created_at,
+                          (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS order_count,
+                          (SELECT COALESCE(SUM(total), 0) FROM orders o
+                           WHERE o.customer_id = c.id AND o.status <> 'cancelled') AS spent
+                   FROM customers c WHERE c.id = %s""", (order["customer_id"],)).fetchone()
+        neighbours = conn.execute(
+            """SELECT (SELECT id FROM orders WHERE id < %s ORDER BY id DESC LIMIT 1) AS older,
+                      (SELECT id FROM orders WHERE id > %s ORDER BY id LIMIT 1) AS newer""",
+            (order_id, order_id)).fetchone()
+    return page(request, "order_detail", admin, order=order, items=items, statuses=orders.STATUSES,
+                person=customer, neighbours=neighbours, timeline=orders.TIMELINE,
+                next_status=NEXT_STATUS.get(order["status"]), next_label=NEXT_LABEL.get(order["status"]))
 
 
 @router.post("/orders/{order_id}/status")
@@ -358,8 +504,31 @@ async def order_status(request: Request, order_id: int):
     with get_conn() as conn:
         if not orders.change_status(conn, order_id, new_status):
             raise HTTPException(status_code=400)
+    flash(request, "admin.status_changed", status=translate(f"order_status.{new_status}"))
+    return redirect(safe_next(str(form.get("next", "")), f"/admin/orders/{order_id}"))
+
+
+@router.post("/orders/{order_id}/note")
+async def order_note(request: Request, order_id: int):
+    require_admin(request)
+    form = await checked_form(request)
+    note = clean_text(form.get("admin_note"), 1000)
+    with get_conn() as conn:
+        conn.execute("UPDATE orders SET admin_note = %s WHERE id = %s", (note, order_id))
     flash(request, "admin.saved")
     return redirect(f"/admin/orders/{order_id}")
+
+
+@router.get("/orders/{order_id}/slip")
+def order_print(request: Request, order_id: int):
+    """Printable slip for the delivery person (same layout as the customer's)."""
+    require_admin(request)
+    with get_conn() as conn:
+        order = conn.execute("SELECT * FROM orders WHERE id = %s", (order_id,)).fetchone()
+        if not order:
+            raise HTTPException(status_code=404)
+        items = orders.items(conn, order_id)
+    return templates.TemplateResponse(request, "order_slip.html", {"order": order, "items": items})
 
 
 # ---------- Bulk inquiries ----------
@@ -549,12 +718,21 @@ def analytics(request: Request, days: str = "30"):
     by_day = {r["day"]: r for r in per_day_rows}
     today = datetime.now(NEPAL_TZ).date()
     chart_days = min(period, 90)
-    per_day = [{"day": d, "orders": by_day[d]["orders"] if d in by_day else 0}
+    per_day = [{"day": d, "orders": by_day[d]["orders"] if d in by_day else 0,
+                "value": by_day[d]["value"] if d in by_day else 0}
                for d in (today - timedelta(days=i) for i in range(chart_days - 1, -1, -1))]
-    max_day = max((d["orders"] for d in per_day), default=0) or 1
+    max_day = max((d["value"] for d in per_day), default=0) or 1
+    with get_conn() as conn:
+        people = conn.execute(
+            """SELECT (SELECT COUNT(*) FROM customers WHERE created_at > now() - make_interval(days => %s)) AS new_customers,
+                      (SELECT COUNT(DISTINCT customer_id) FROM orders WHERE customer_id IS NOT NULL
+                           AND status <> 'cancelled' AND created_at > now() - make_interval(days => %s)) AS buyers,
+                      (SELECT COUNT(*) FROM orders WHERE status = 'cancelled'
+                           AND created_at > now() - make_interval(days => %s)) AS cancelled""",
+            (period, period, period)).fetchone()
 
     return page(request, "analytics", admin, viewed=viewed, ordered=ordered, by_area=by_area,
-                per_day=per_day, max_day=max_day, totals=totals, period=period,
+                per_day=per_day, max_day=max_day, totals=totals, period=period, people=people,
                 max_views=max((r["views"] for r in viewed), default=1) or 1,
                 max_qty=max((r["qty"] for r in ordered), default=1) or 1,
                 max_area=max((r["orders"] for r in by_area), default=1) or 1)
@@ -643,6 +821,180 @@ async def category_save(request: Request):
                    ON CONFLICT (slug) DO NOTHING""", (slug, name_en, name_ne, sort_order))
     flash(request, "admin.saved")
     return redirect("/admin/settings#categories")
+
+
+# ---------- Customers ----------
+
+CUSTOMER_SORTS = {
+    "recent": "c.id DESC",
+    "orders": "order_count DESC, c.id DESC",
+    "spent": "spent DESC, c.id DESC",
+    "name": "c.name",
+}
+
+
+@router.get("/customers")
+def customer_list(request: Request, q: str = "", sort: str = "recent"):
+    admin = require_admin(request)
+    sort = sort if sort in CUSTOMER_SORTS else "recent"
+    where, params = ["TRUE"], []
+    if q:
+        pattern = "%" + catalog.escape_like(q[:60]) + "%"
+        where.append("(c.name ILIKE %s OR c.phone LIKE %s OR c.email ILIKE %s OR c.business_name ILIKE %s)")
+        params += [pattern] * 4
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"""SELECT c.id, c.name, c.phone, c.email, c.business_name, c.is_active, c.created_at, c.last_login_at,
+                       COUNT(o.id) AS order_count,
+                       COALESCE(SUM(o.total) FILTER (WHERE o.status <> 'cancelled'), 0) AS spent,
+                       MAX(o.created_at) AS last_order_at
+                FROM customers c LEFT JOIN orders o ON o.customer_id = c.id
+                WHERE {" AND ".join(where)}
+                GROUP BY c.id ORDER BY {CUSTOMER_SORTS[sort]} LIMIT 500""",
+            params).fetchall()
+        totals = conn.execute(
+            """SELECT COUNT(*) AS customers,
+                      COUNT(*) FILTER (WHERE created_at > now() - interval '30 days') AS new_30d,
+                      COUNT(*) FILTER (WHERE id IN (SELECT customer_id FROM orders
+                                                    WHERE customer_id IS NOT NULL
+                                                    GROUP BY customer_id HAVING COUNT(*) > 1)) AS repeat
+               FROM customers""").fetchone()
+    return page(request, "customers", admin, customers=rows, q=q, sort=sort, totals=totals)
+
+
+def _customer_page(request, admin, conn, customer_id, temp_password=None):
+    customer = conn.execute(
+        """SELECT id, name, phone, email, business_name, is_active, must_change_password, created_at,
+                  last_login_at, locked_until FROM customers WHERE id = %s""", (customer_id,)).fetchone()
+    if not customer:
+        raise HTTPException(status_code=404)
+    from app import accounts
+    # "person", not "customer": that name is the logged-in shopper in every template.
+    return page(request, "customer_detail", admin, person=customer,
+                stats=accounts.order_stats(conn, customer_id),
+                orders=accounts.customer_orders(conn, customer_id, limit=50),
+                addresses=accounts.addresses(conn, customer_id),
+                saved=accounts.saved_products(conn, customer_id),
+                temp_password=temp_password)
+
+
+@router.get("/customers/{customer_id}")
+def customer_detail(request: Request, customer_id: int):
+    admin = require_admin(request)
+    with get_conn() as conn:
+        return _customer_page(request, admin, conn, customer_id)
+
+
+@router.post("/customers/{customer_id}/reset-password")
+async def customer_reset_password(request: Request, customer_id: int):
+    """Forgotten password: make a one-time password to tell the customer by phone.
+    It is shown once on this page (never stored in the session or a log)."""
+    admin = require_admin(request)
+    await checked_form(request)
+    from app import accounts
+    with get_conn() as conn:
+        if not conn.execute("SELECT 1 FROM customers WHERE id = %s", (customer_id,)).fetchone():
+            raise HTTPException(status_code=404)
+        temp = accounts.reset_password_by_shop(conn, customer_id)
+        response = _customer_page(request, admin, conn, customer_id, temp_password=temp)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post("/customers/{customer_id}/toggle-active")
+async def customer_toggle_active(request: Request, customer_id: int):
+    """Block or unblock an account. Blocking logs the customer out everywhere."""
+    require_admin(request)
+    await checked_form(request)
+    with get_conn() as conn:
+        conn.execute(
+            """UPDATE customers SET is_active = NOT is_active, session_version = session_version + 1
+               WHERE id = %s""", (customer_id,))
+    flash(request, "admin.saved")
+    return redirect(f"/admin/customers/{customer_id}")
+
+
+# ---------- Team (admin accounts) ----------
+
+USERNAME_PATTERN = re.compile(r"^[a-z0-9_.-]{3,40}$")
+
+
+@router.get("/team")
+def team(request: Request):
+    admin = require_admin(request)
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, username, last_login_at, created_at, locked_until FROM admins ORDER BY id").fetchall()
+    return page(request, "team", admin, admins=rows, new_login=None, error=None)
+
+
+@router.post("/team")
+async def team_add(request: Request):
+    """Add a staff login. A one-time password is shown once; they change it after logging in."""
+    import secrets
+    admin = require_admin(request)
+    form = await checked_form(request)
+    username = clean_text(form.get("username"), 40).lower()
+    error = None if USERNAME_PATTERN.match(username) else "Username: 3 to 40 letters, numbers, dot, dash or underscore."
+    temp = secrets.token_urlsafe(12)
+    with get_conn() as conn:
+        if not error:
+            row = conn.execute(
+                "INSERT INTO admins (username, password_hash) VALUES (%s, %s) ON CONFLICT (username) DO NOTHING RETURNING id",
+                (username, hash_password(temp))).fetchone()
+            if not row:
+                error = "That username is already taken."
+        rows = conn.execute(
+            "SELECT id, username, last_login_at, created_at, locked_until FROM admins ORDER BY id").fetchall()
+    response = page(request, "team", admin, status_code=400 if error else 200, admins=rows, error=error,
+                    new_login=None if error else {"username": username, "password": temp})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post("/team/{admin_id}/delete")
+async def team_delete(request: Request, admin_id: int):
+    admin = require_admin(request)
+    await checked_form(request)
+    if admin_id == admin["id"]:
+        flash(request, "admin.cannot_delete_self", "error")
+        return redirect("/admin/team")
+    with get_conn() as conn:
+        conn.execute("DELETE FROM admins WHERE id = %s", (admin_id,))
+    flash(request, "admin.deleted")
+    return redirect("/admin/team")
+
+
+# ---------- Search everything ----------
+
+@router.get("/search")
+def search(request: Request, q: str = ""):
+    admin = require_admin(request)
+    q = q.strip()[:60]
+    found = {"orders": [], "customers": [], "products": []}
+    if q:
+        pattern = "%" + catalog.escape_like(q) + "%"
+        digits = re.sub(r"\D", "", q)
+        phone_pattern = "%" + digits + "%" if len(digits) >= 3 else pattern
+        with get_conn() as conn:
+            found["orders"] = conn.execute(
+                """SELECT id, code, customer_name, phone, total, status, created_at FROM orders
+                   WHERE code ILIKE %s OR customer_name ILIKE %s OR phone LIKE %s ORDER BY id DESC LIMIT 20""",
+                (pattern, pattern, phone_pattern)).fetchall()
+            found["customers"] = conn.execute(
+                """SELECT id, name, phone, business_name FROM customers
+                   WHERE name ILIKE %s OR phone LIKE %s OR business_name ILIKE %s ORDER BY id DESC LIMIT 20""",
+                (pattern, phone_pattern, pattern)).fetchall()
+            found["products"] = conn.execute(
+                """SELECT p.id, p.name_en, p.price, p.stock_qty, p.unit, p.image_path, c.slug AS category_slug
+                   FROM products p JOIN categories c ON c.id = p.category_id
+                   WHERE p.name_en ILIKE %s OR p.name_ne ILIKE %s ORDER BY p.name_en LIMIT 20""",
+                (pattern, pattern)).fetchall()
+    # A full order code typed in the search box opens that order directly.
+    if len(found["orders"]) == 1 and q.upper() == found["orders"][0]["code"]:
+        return redirect(f"/admin/orders/{found['orders'][0]['id']}")
+    return page(request, "search", admin, q=q, found=found,
+                total=sum(len(v) for v in found.values()))
 
 
 # ---------- Change password ----------

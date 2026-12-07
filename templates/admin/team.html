@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% block title %}Team logins{% endblock %}
+{% block content %}
+<div class="adm-head"><div><h1>Team logins</h1><p>Give each family member or staff their own login, so nobody shares a password.</p></div></div>
+{% if new_login %}
+<div class="secret-box" role="status">
+  <strong>{{ icon('key', 18) }} Login created for {{ new_login.username }}</strong>
+  <code>{{ new_login.password }}</code>
+  <p>Give this one-time password to {{ new_login.username }} in person. It is shown only once. They should change it in "My password" after logging in.</p>
+</div>
+{% endif %}
+<div class="a-grid a-grid-side">
+  <section class="a-card a-card-flush">
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Username</th><th>Last login</th><th>Added</th><th class="actions"></th></tr></thead>
+      <tbody>
+      {% for a in admins %}
+        <tr><td><div class="cell-main"><span class="adm-avatar">{{ a.username[:1] }}</span><span><strong>{{ a.username }}</strong>{% if a.id == admin.id %}<small>You</small>{% endif %}</span></div></td>
+          <td>{{ a.last_login_at | nepal_date(True) if a.last_login_at else 'Never' }}</td><td>{{ a.created_at | nepal_date }}</td>
+          <td class="actions">{% if a.id != admin.id %}
+            <form method="post" action="/admin/team/{{ a.id }}/delete" data-confirm="Remove the login {{ a.username }}?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-small btn-danger">{{ icon('trash', 14) }} Remove</button></form>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="a-card">
+    <div class="a-card-head"><h2>{{ icon('user-plus', 18) }} Add a login</h2></div>
+    {% if error %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} {{ error }}</p>{% endif %}
+    <form method="post" action="/admin/team">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label for="username">Username</label><input id="username" name="username" maxlength="40" autocapitalize="none" required placeholder="e.g. sita" aria-describedby="u-hint">
+        <p class="hint" id="u-hint">Lowercase letters, numbers, dot, dash or underscore.</p></div>
+      <button type="submit" class="btn btn-primary btn-block">{{ icon('plus', 16) }} Create login</button>
+    </form>
+    <p class="muted small">Every login can see and change everything in the admin panel.</p>
+  </section>
+</div>
+{% endblock %}

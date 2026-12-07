@@ -26,56 +26,87 @@
     <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
 
     <div class="checkout-form">
+      <p class="checkout-user">{{ icon('user', 18) }} {{ t('checkout.ordering_as', name=customer.name, phone=customer.phone) }}
+        <a href="/account">{{ t('nav.account') }}</a></p>
+
       <section class="form-card">
-        <h2><span class="step-badge">1</span> {{ t('checkout.contact') }}</h2>
-        <div class="field">
-          <label for="name">{{ t('checkout.name') }} <span class="req">*</span></label>
-          <input id="name" name="name" type="text" maxlength="80" required autocomplete="name" value="{{ values.name or '' }}"
-                 {% if errors.name %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
-          {{ field_error('name') }}
-        </div>
-        <div class="field">
-          <label for="phone">{{ t('checkout.phone') }} <span class="req">*</span></label>
-          <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="20" required autocomplete="tel"
-                 placeholder="98XXXXXXXX" value="{{ values.phone_raw or '' }}"
-                 aria-describedby="phone-hint{% if errors.phone %} phone-error{% endif %}" {% if errors.phone %}aria-invalid="true"{% endif %}>
-          <p class="hint" id="phone-hint">{{ t('checkout.phone_hint') }}</p>
-          {{ field_error('phone') }}
+        <h2><span class="step-badge">1</span> {{ t('checkout.deliver_to') }}</h2>
+        {% if errors.address_id %}<p class="field-error">{{ icon('alert', 14) }} {{ t(errors.address_id) }}</p>{% endif %}
+        <fieldset class="address-choices">
+          <legend class="visually-hidden">{{ t('checkout.deliver_to') }}</legend>
+          {% for a in saved_addresses %}
+          <label class="radio-card address-choice {% if not a.area_active %}is-disabled{% endif %}">
+            <input type="radio" name="address_id" value="{{ a.id }}" data-fee="{{ a.area_fee or 0 }}" data-address-choice
+                   {% if choice == a.id | string %}checked{% endif %} {% if not a.area_active %}disabled{% endif %}>
+            <span class="radio-card-body">
+              <strong>{{ a.label or a.recipient }}{% if a.is_default %} <span class="badge badge-in">{{ t('account.default') }}</span>{% endif %}</strong>
+              <small>{% if a.label %}{{ a.recipient }} · {% endif %}{{ a.phone }}</small>
+              <small>{{ a.address }}{% if a.landmark %}, {{ a.landmark }}{% endif %}</small>
+              <small class="address-choice-area">{{ icon('map', 14) }} {{ loc(a, 'area_name') or t('account.area_missing') }}
+                {% if a.area_active %}· {% if cart.free_delivery %}{{ t('cart.free') }}{% elif a.area_fee %}{{ a.area_fee | rupees }}{% else %}{{ t('cart.free') }}{% endif %}{% else %}· {{ t('account.area_not_served') }}{% endif %}</small>
+            </span>
+          </label>
+          {% endfor %}
+          <label class="radio-card address-choice address-choice-new">
+            <input type="radio" name="address_id" value="new" data-address-choice {% if choice == 'new' %}checked{% endif %}>
+            <span class="radio-card-body"><strong>{{ icon('plus', 16) }} {{ t('checkout.new_address') }}</strong>
+              {% if not saved_addresses %}<small>{{ t('checkout.new_address_first') }}</small>{% endif %}</span>
+          </label>
+        </fieldset>
+
+        <div class="new-address" data-new-address {% if choice != 'new' %}data-collapsed{% endif %}>
+          <div class="field-row">
+            <div class="field">
+              <label for="name">{{ t('checkout.name') }} <span class="req">*</span></label>
+              <input id="name" name="name" type="text" maxlength="80" autocomplete="name" value="{{ values.name or '' }}"
+                     {% if errors.name %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+              {{ field_error('name') }}
+            </div>
+            <div class="field">
+              <label for="phone">{{ t('checkout.phone') }} <span class="req">*</span></label>
+              <input id="phone" name="phone" type="tel" inputmode="numeric" maxlength="20" autocomplete="tel"
+                     placeholder="98XXXXXXXX" value="{{ values.phone_raw or '' }}"
+                     aria-describedby="phone-hint{% if errors.phone %} phone-error{% endif %}" {% if errors.phone %}aria-invalid="true"{% endif %}>
+              <p class="hint" id="phone-hint">{{ t('checkout.phone_hint') }}</p>
+              {{ field_error('phone') }}
+            </div>
+          </div>
+          <fieldset class="field">
+            <legend>{{ t('checkout.area') }} <span class="req">*</span></legend>
+            {% if areas %}
+            <div class="area-options">
+              {% for a in areas %}
+              <label class="radio-card">
+                <input type="radio" name="area" value="{{ a.id }}" data-fee="{{ a.fee }}"
+                       {% if values.area == a.id | string %}checked{% endif %}>
+                <span class="radio-card-body"><strong>{{ loc(a, 'name') }}</strong>
+                  <small>{% if cart.free_delivery %}{{ t('cart.free') }}{% elif a.fee %}{{ a.fee | rupees }}{% else %}{{ t('cart.free') }}{% endif %}</small></span>
+              </label>
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="note note-warn">{{ t('checkout.no_areas') }}</p>
+            {% endif %}
+            {{ field_error('area') }}
+          </fieldset>
+          <div class="field">
+            <label for="address">{{ t('checkout.address') }} <span class="req">*</span></label>
+            <textarea id="address" name="address" rows="2" maxlength="300" autocomplete="street-address"
+                      placeholder="{{ t('checkout.address_ph') }}" {% if errors.address %}aria-invalid="true" aria-describedby="address-error"{% endif %}>{{ values.address or '' }}</textarea>
+            {{ field_error('address') }}
+          </div>
+          <div class="field">
+            <label for="landmark">{{ t('checkout.landmark') }}</label>
+            <input id="landmark" name="landmark" type="text" maxlength="150" placeholder="{{ t('checkout.landmark_ph') }}" value="{{ values.landmark or '' }}">
+          </div>
+          <label class="check"><input type="checkbox" name="save_address" checked> {{ t('checkout.save_address') }}</label>
         </div>
       </section>
 
       <section class="form-card">
-        <h2><span class="step-badge">2</span> {{ t('checkout.delivery') }}</h2>
-        <fieldset class="field">
-          <legend>{{ t('checkout.area') }} <span class="req">*</span></legend>
-          {% if areas %}
-          <div class="area-options">
-            {% for a in areas %}
-            <label class="radio-card">
-              <input type="radio" name="area" value="{{ a.id }}" data-fee="{{ a.fee }}" required
-                     {% if values.area == a.id | string %}checked{% endif %}>
-              <span class="radio-card-body"><strong>{{ loc(a, 'name') }}</strong>
-                <small>{% if cart.free_delivery %}{{ t('cart.free') }}{% elif a.fee %}{{ a.fee | rupees }}{% else %}{{ t('cart.free') }}{% endif %}</small></span>
-            </label>
-            {% endfor %}
-          </div>
-          {% else %}
-          <p class="note note-warn">{{ t('checkout.no_areas') }}</p>
-          {% endif %}
-          {{ field_error('area') }}
-        </fieldset>
+        <h2><span class="step-badge">2</span> {{ t('checkout.note_title') }}</h2>
         <div class="field">
-          <label for="address">{{ t('checkout.address') }} <span class="req">*</span></label>
-          <textarea id="address" name="address" rows="2" maxlength="300" required autocomplete="street-address"
-                    placeholder="{{ t('checkout.address_ph') }}" {% if errors.address %}aria-invalid="true" aria-describedby="address-error"{% endif %}>{{ values.address or '' }}</textarea>
-          {{ field_error('address') }}
-        </div>
-        <div class="field">
-          <label for="landmark">{{ t('checkout.landmark') }}</label>
-          <input id="landmark" name="landmark" type="text" maxlength="150" placeholder="{{ t('checkout.landmark_ph') }}" value="{{ values.landmark or '' }}">
-        </div>
-        <div class="field">
-          <label for="note">{{ t('checkout.note') }}</label>
+          <label for="note" class="visually-hidden">{{ t('checkout.note') }}</label>
           <textarea id="note" name="note" rows="2" maxlength="500" placeholder="{{ t('checkout.note_ph') }}">{{ values.note or '' }}</textarea>
         </div>
       </section>

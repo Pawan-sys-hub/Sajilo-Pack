@@ -118,13 +118,10 @@ def test_csv_safe():
 
 
 def test_csv_export_neutralises_formulas(admin_client, sample_db):
-    from tests.test_cart_checkout import add, checkout
+    from tests.test_cart_checkout import place_order
 
-    shopper = TestClient(app)
-    with shopper:
-        token = get_csrf(shopper)
-        add(shopper, token, product_id(sample_db, "sample-bucket"), 2)
-        assert checkout(shopper, sample_db, name="=cmd|' /C calc'!A0").status_code == 303
+    with TestClient(app) as shopper:
+        place_order(shopper, sample_db, name="=cmd|' /C calc'!A0")
     response = admin_client.get("/admin/orders.csv")
     assert response.status_code == 200
     assert "attachment" in response.headers["content-disposition"]
