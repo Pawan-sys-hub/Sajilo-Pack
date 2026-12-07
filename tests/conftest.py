@@ -2,15 +2,36 @@
 TEST database (sajilopack_test), never the real one."""
 
 import os
+import re
 
 os.environ["DB_NAME"] = "sajilopack_test"
-os.environ.setdefault("SECRET_KEY", "test-secret-key-only-for-tests-0123456789abcdef")
+os.environ["SECRET_KEY"] = "test-secret-key-only-for-tests-0123456789abcdef"
+os.environ["COOKIE_SECURE"] = "false"
+os.environ["WHATSAPP_NUMBER"] = "9779800000000"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import db  # noqa: E402
+from app import db, site_settings  # noqa: E402
 from app.main import app  # noqa: E402
+from app.security import hash_password, limiter  # noqa: E402
+
+ALL_TABLES = (
+    "order_items, orders, kit_items, kits, product_views, products, categories, "
+    "delivery_areas, settings, inquiries, admins"
+)
+ADMIN_USER = "owner"
+ADMIN_PASS = "correct horse battery 42"
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    """Every test starts with empty rate-limit counters and settings cache."""
+    limiter.reset()
+    site_settings.clear_cache()
+    yield
+    limiter.reset()
+    site_settings.clear_cache()
 
 
 @pytest.fixture
@@ -28,24 +49,50 @@ def db_conn():
         pytest.skip(message)
     with db.connect_direct() as conn:
         db.init_schema(conn)
+        # Autocommit: plain SELECTs in tests must not keep a transaction
+        # (and its table locks) open while the app works on the same tables.
+        conn.autocommit = True
         yield conn
-
-
-ALL_TABLES = (
-    "order_items, orders, kit_items, kits, product_views, products, categories, "
-    "delivery_areas, settings, inquiries, admins"
-)
 
 
 @pytest.fixture
 def sample_db(db_conn):
-    """Empty the TEST database, then load the sample catalog."""
+    """Empty the TEST database, then load the sample catalog, areas, rules and kits."""
     from app.config import settings
-    from scripts.sample_data import add_samples
+    from scripts.sample_data import add_sample_extras, add_samples
 
     # Safety: never empty a database that is not the test database.
     assert settings.db_name.endswith("_test"), "Refusing to TRUNCATE a non-test database"
     with db_conn.transaction():
         db_conn.execute(f"TRUNCATE {ALL_TABLES} RESTART IDENTITY CASCADE")
     add_samples(db_conn)
+    add_sample_extras(db_conn)
+    site_settings.clear_cache()
     return db_conn
+
+
+def csrf_from(html: str) -> str:
+    match = re.search(r'name="csrf_token" value="([^"]+)"', html)
+    assert match, "no CSRF token on the page"
+    return match.group(1)
+
+
+def get_csrf(client, path: str = "/") -> str:
+    return csrf_from(client.get(path).text)
+
+
+def product_id(conn, slug: str) -> int:
+    return conn.execute("SELECT id FROM products WHERE slug = %s", (slug,)).fetchone()["id"]
+
+
+@pytest.fixture
+def admin_client(client, sample_db):
+    """A client logged in as an admin."""
+    with sample_db.transaction():
+        sample_db.execute("INSERT INTO admins (username, password_hash) VALUES (%s, %s)",
+                          (ADMIN_USER, hash_password(ADMIN_PASS)))
+    token = get_csrf(client, "/admin/login")
+    response = client.post("/admin/login", data={"csrf_token": token, "username": ADMIN_USER,
+                                                 "password": ADMIN_PASS}, follow_redirects=False)
+    assert response.status_code == 303
+    return client

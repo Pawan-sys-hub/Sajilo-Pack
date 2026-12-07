@@ -55,7 +55,7 @@ def test_product_detail(client, sample_db):
     assert "Bucket" in html
     assert "Rs 300" in html
     assert "Price updated on" in html
-    assert "Related products" in html
+    assert "You may also need" in html
 
 
 def test_product_view_is_counted(client, sample_db):
