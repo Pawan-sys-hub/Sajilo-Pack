@@ -28,6 +28,36 @@
   <p class="muted small">{{ t('account.password_change_note') }}</p>
 </section>
 
+<section class="card account-card" id="security">
+  <h2>{{ icon('shield', 20) }} {{ t('account.security_title') }}</h2>
+  <p class="muted small">{{ t('account.security_text') }}</p>
+  <p class="small"><strong>{{ t('account.last_login') }}:</strong> {{ customer.last_login_at | nepal_date(True) if customer.last_login_at else t('account.never') }}</p>
+  <div class="security-actions">
+    <form method="post" action="/account/logout-everywhere" class="security-action">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div><strong>{{ t('account.logout_everywhere') }}</strong><p class="muted small">{{ t('account.logout_everywhere_text') }}</p></div>
+      <button type="submit" class="btn btn-ghost">{{ icon('logout', 18) }} {{ t('account.logout_everywhere') }}</button>
+    </form>
+    <form method="post" action="/account/data" class="security-action">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div><strong>{{ t('account.download_data') }}</strong><p class="muted small">{{ t('account.download_data_text') }}</p></div>
+      <button type="submit" class="btn btn-ghost">{{ icon('download', 18) }} {{ t('account.download_data') }}</button>
+    </form>
+  </div>
+  <h3 class="h4">{{ t('account.activity_title') }}</h3>
+  <p class="muted small">{{ t('account.activity_text') }}</p>
+  {% if events %}
+  <ul class="activity-list">
+    {% for e in events %}
+    <li class="activity-{{ e.event }}">
+      <span>{{ t('account.event_' ~ e.event) }}</span>
+      <small class="muted">{{ e.created_at | nepal_date(True) }} · {{ t('account.by_shop') if e.by_shop else t('account.by_you') }}</small>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted small">{{ t('account.activity_empty') }}</p>{% endif %}
+</section>
+
 <section class="card account-card danger-card" id="delete">
   <h2>{{ t('account.delete_title') }}</h2>
   <p class="muted">{{ t('account.delete_text') }}</p>

@@ -50,6 +50,20 @@
       <ul class="a-list">{% for p in saved %}<li><img class="thumb" src="{{ product_image(p) }}" alt="" width="44" height="44"><span class="grow"><a href="/admin/products/{{ p.id }}">{{ p.name_en }}</a><small>{{ p.price | rupees }} / {{ p.unit }}</small></span></li>{% endfor %}</ul>
       {% else %}<p class="muted">Nothing saved.</p>{% endif %}
     </section>
+    <section class="a-card">
+      <div class="a-card-head"><h2>{{ icon('shield', 18) }} Account activity</h2><small class="muted">Kept for one year · the customer sees this too</small></div>
+      {% set event_labels = {'signup': 'Account created', 'login': 'Logged in', 'login_failed': 'Wrong password typed',
+           'locked': 'Locked 15 min (too many wrong passwords)', 'password_changed': 'Changed password',
+           'password_reset': 'Password reset', 'blocked': 'Blocked', 'unblocked': 'Unblocked',
+           'logout_everywhere': 'Logged out other devices', 'data_download': 'Downloaded their data',
+           'profile_updated': 'Updated profile'} %}
+      {% if events %}
+      <ul class="a-list activity">{% for e in events %}
+        <li class="ev-{{ e.event }}"><span class="grow"><strong>{{ event_labels.get(e.event, e.event) }}</strong>
+          <small>{{ e.created_at | nepal_date(True) }} · {% if e.by_shop %}by staff “{{ e.by_shop }}”{% else %}by the customer{% endif %}</small></span></li>
+      {% endfor %}</ul>
+      {% else %}<p class="muted">No activity yet.</p>{% endif %}
+    </section>
   </div>
   <div class="a-stack">
     <section class="a-card">

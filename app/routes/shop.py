@@ -1,6 +1,7 @@
 """Cart, checkout, order confirmation, order status, reorder, starter kits, bulk inquiry."""
 
 import re
+import secrets
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -92,6 +93,9 @@ async def kit_add(request: Request, kit_id: int):
 NEW_ADDRESS = "new"
 
 
+ORDER_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
 def _checkout_page(request: Request, conn, customer: dict, values: dict, errors: dict, status: int = 200):
     raw = cart.get_raw(request)
     saved = accounts.addresses(conn, customer["id"])
@@ -107,6 +111,9 @@ def _checkout_page(request: Request, conn, customer: dict, values: dict, errors:
     summary = cart.build(conn, raw, area_id)
     if choice == NEW_ADDRESS and not values.get("name"):
         values = {**values, "name": customer["name"], "phone_raw": customer["phone"]}
+    # One-time key for this checkout: the same key twice = the same order (double click).
+    if not ORDER_KEY_PATTERN.match(values.get("order_key") or ""):
+        values = {**values, "order_key": secrets.token_urlsafe(18)}
     return templates.TemplateResponse(
         request, "checkout.html",
         {"cart": summary, "areas": areas, "saved_addresses": saved, "choice": choice,
@@ -165,6 +172,18 @@ async def checkout_submit(request: Request):
     if rate_limited(request, "checkout"):
         raise HTTPException(status_code=429)
 
+    order_key = clean_text(form.get("order_key"), 64)
+    order_key = order_key if ORDER_KEY_PATTERN.match(order_key) else None
+
+    with get_conn() as conn:
+        # Already placed with this key (double click, or "Place order" pressed
+        # again after going back): show that order instead of making a second one.
+        existing = orders.find_by_key(conn, customer["id"], order_key)
+        if existing:
+            cart.save_raw(request, {})
+            _remember_order(request, existing)
+            return redirect(f"/order/{existing}/thanks")
+
     raw = cart.get_raw(request)
     if not raw:
         return redirect("/cart")
@@ -188,6 +207,7 @@ async def checkout_submit(request: Request):
                 values.update(name=saved["recipient"], phone=saved["phone"], address=saved["address"],
                               landmark=saved["landmark"])
         values["address_id"] = choice
+        values["order_key"] = order_key or ""
         shop = site_settings.get_all(conn)
         summary = cart.build(conn, raw, values["area_row"]["id"] if values["area_row"] else None)
         if summary["problems"] or summary["has_line_problems"]:
@@ -202,6 +222,12 @@ async def checkout_submit(request: Request):
             # Prices, totals and the delivery fee are calculated inside place().
             code = orders.place(conn, {**values, "customer_id": customer["id"]}, raw, values["area_row"],
                                 shop["min_order"], shop["free_delivery_over"])
+        except orders.DuplicateOrder:
+            # Two clicks arrived at the same moment; the other one made the order.
+            code = orders.find_by_key(conn, customer["id"], order_key)
+            cart.save_raw(request, {})
+            _remember_order(request, code)
+            return redirect(f"/order/{code}/thanks")
         except orders.OrderError:
             errors["cart"] = "checkout.err_cart"
             return _checkout_page(request, conn, customer, values, errors, status=400)

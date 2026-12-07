@@ -17,7 +17,7 @@ from app.main import app  # noqa: E402
 from app.security import hash_password, limiter  # noqa: E402
 
 ALL_TABLES = (
-    "saved_items, customer_addresses, order_items, orders, customers, kit_items, kits, "
+    "account_events, saved_items, customer_addresses, order_items, orders, customers, kit_items, kits, "
     "product_views, products, categories, delivery_areas, settings, inquiries, admins"
 )
 CUSTOMER_PHONE = "9841234567"

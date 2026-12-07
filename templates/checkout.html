@@ -22,6 +22,7 @@
 
   <form method="post" action="/checkout" class="checkout-layout" novalidate data-checkout>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="order_key" value="{{ values.order_key }}">
     {# Honeypot: hidden from people, bots fill it in. #}
     <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
 
@@ -138,7 +139,7 @@
           {% if cart.delivery_fee is not none %}{{ cart.delivery_fee | rupees if cart.delivery_fee else t('cart.free') }}{% else %}{{ t('checkout.choose_area') }}{% endif %}</dd></div>
         <div class="totals-grand"><dt>{{ t('cart.total') }}</dt><dd data-total-display>{{ cart.total | rupees }}</dd></div>
       </dl>
-      <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('check', 20) }} {{ t('checkout.place') }}</button>
+      <button type="submit" class="btn btn-primary btn-lg btn-block" data-once data-busy-text="{{ t('checkout.placing') }}">{{ icon('check', 20) }} <span data-busy-label>{{ t('checkout.place') }}</span></button>
       <p class="muted small center">{{ t('checkout.place_note') }}</p>
       <a class="link-arrow" href="/cart">{{ icon('arrow-left', 16) }} {{ t('checkout.back') }}</a>
     </aside>

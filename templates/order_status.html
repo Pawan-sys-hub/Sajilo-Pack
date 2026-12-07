@@ -43,8 +43,9 @@
       {% if order.status == 'cancelled' %}
         <p class="note note-error">{{ icon('alert', 18) }} {{ t('status.cancelled_text') }}</p>
       {% else %}
+        {% include "partials/track_road.html" %}
         {% set current = timeline.index(order.status) %}
-        <ol class="timeline">
+        <ol class="timeline timeline-animated">
           {% for step in timeline %}
           <li class="{% if loop.index0 < current %}done{% elif loop.index0 == current %}current{% endif %}" {% if loop.index0 == current %}aria-current="step"{% endif %}>
             <span class="timeline-dot">{% if loop.index0 <= current %}{{ icon('check', 16) }}{% endif %}</span>

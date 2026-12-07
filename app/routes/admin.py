@@ -875,6 +875,7 @@ def _customer_page(request, admin, conn, customer_id, temp_password=None):
                 orders=accounts.customer_orders(conn, customer_id, limit=50),
                 addresses=accounts.addresses(conn, customer_id),
                 saved=accounts.saved_products(conn, customer_id),
+                events=accounts.recent_events(conn, customer_id, limit=15),
                 temp_password=temp_password)
 
 
@@ -895,7 +896,7 @@ async def customer_reset_password(request: Request, customer_id: int):
     with get_conn() as conn:
         if not conn.execute("SELECT 1 FROM customers WHERE id = %s", (customer_id,)).fetchone():
             raise HTTPException(status_code=404)
-        temp = accounts.reset_password_by_shop(conn, customer_id)
+        temp = accounts.reset_password_by_shop(conn, customer_id, by_shop=admin["username"])
         response = _customer_page(request, admin, conn, customer_id, temp_password=temp)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -904,12 +905,16 @@ async def customer_reset_password(request: Request, customer_id: int):
 @router.post("/customers/{customer_id}/toggle-active")
 async def customer_toggle_active(request: Request, customer_id: int):
     """Block or unblock an account. Blocking logs the customer out everywhere."""
-    require_admin(request)
+    admin = require_admin(request)
     await checked_form(request)
-    with get_conn() as conn:
-        conn.execute(
+    from app import accounts
+    with get_conn() as conn, conn.transaction():
+        row = conn.execute(
             """UPDATE customers SET is_active = NOT is_active, session_version = session_version + 1
-               WHERE id = %s""", (customer_id,))
+               WHERE id = %s RETURNING is_active""", (customer_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404)
+        accounts.log_event(conn, customer_id, "unblocked" if row["is_active"] else "blocked", admin["username"])
     flash(request, "admin.saved")
     return redirect(f"/admin/customers/{customer_id}")
 

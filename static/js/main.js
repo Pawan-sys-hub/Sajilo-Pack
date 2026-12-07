@@ -3,6 +3,84 @@
 (function () {
   "use strict";
   document.documentElement.classList.add("js");
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---------- Scroll reveal: sections and cards fade up as they come into view ----------
+  (function reveal() {
+    if (calm || !("IntersectionObserver" in window)) return;
+    var groups = ".product-grid, .category-grid, .steps, .kits-banner-list, .two-up, .faq, .order-list, .account-stats, .kit-grid";
+    var singles = "main .section-head, main .kits-banner";
+    var items = [];
+    document.querySelectorAll(groups).forEach(function (group) {
+      Array.prototype.forEach.call(group.children, function (child, index) {
+        child.classList.add("reveal", "reveal-d" + Math.min(index % 6, 5));
+        items.push(child);
+      });
+    });
+    document.querySelectorAll(singles).forEach(function (el) {
+      if (!el.closest(".reveal")) { el.classList.add("reveal"); items.push(el); }
+    });
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.classList.add("in"); observer.unobserve(entry.target); }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    items.forEach(function (el) { observer.observe(el); });
+  })();
+
+  // ---------- Count up numbers like "18+" when they appear ----------
+  document.querySelectorAll(".float-card strong, [data-count-up]").forEach(function (el) {
+    var match = /^(\d{1,4})(\D*)$/.exec(el.textContent.trim());
+    if (calm || !match || !window.requestAnimationFrame) return;
+    var target = parseInt(match[1], 10), suffix = match[2], start = null;
+    el.textContent = "0" + suffix;
+    function tick(now) {
+      start = start || now;
+      var progress = Math.min((now - start) / 1200, 1);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - progress, 3))) + suffix;
+      if (progress < 1) requestAnimationFrame(tick);
+    }
+    setTimeout(function () { requestAnimationFrame(tick); }, 700);
+  });
+
+  // ---------- Buttons that must only be pressed once (Place order) ----------
+  document.addEventListener("submit", function (event) {
+    if (event.defaultPrevented) return;
+    var button = event.target.querySelector("[data-once]");
+    if (!button) return;
+    if (button.classList.contains("is-busy")) { event.preventDefault(); return; }
+    button.classList.add("is-busy");
+    button.setAttribute("aria-busy", "true");
+    var label = button.querySelector("[data-busy-label]");
+    if (label && button.dataset.busyText) label.textContent = button.dataset.busyText;
+    // Safety net: if the page did not change (network trouble), allow a retry.
+    setTimeout(function () { button.classList.remove("is-busy"); button.removeAttribute("aria-busy"); }, 15000);
+  });
+
+  // ---------- A small picture flies from the product into the cart ----------
+  function flyToCart(form) {
+    if (calm || !document.body.animate) return;
+    var card = form.closest(".product-card, .product-detail");
+    var img = card && card.querySelector("img");
+    var cart = Array.prototype.find.call(document.querySelectorAll(".cart-button, [data-cart-link], a[href='/cart']"),
+      function (el) { return el.offsetParent !== null; });
+    if (!img || !cart) return;
+    var from = img.getBoundingClientRect(), to = cart.getBoundingClientRect();
+    var ghost = img.cloneNode(false);
+    ghost.removeAttribute("loading");
+    ghost.className = "fly-to-cart";
+    ghost.alt = "";
+    ghost.style.left = from.left + from.width / 2 - 32 + "px";
+    ghost.style.top = from.top + from.height / 2 - 32 + "px";
+    document.body.appendChild(ghost);
+    var dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    var dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    ghost.animate([
+      { transform: "translate(0, 0) scale(1)", opacity: 1 },
+      { transform: "translate(" + dx * 0.5 + "px, " + (dy * 0.5 - 80) + "px) scale(.8)", opacity: 1, offset: 0.5 },
+      { transform: "translate(" + dx + "px, " + dy + "px) scale(.2)", opacity: 0.2 }
+    ], { duration: 750, easing: "cubic-bezier(.5, 0, .3, 1)" }).onfinish = function () { ghost.remove(); };
+  }
 
   // ---------- Toast messages ----------
   function toast(message, kind) {
@@ -43,7 +121,14 @@
       .then(function (response) { return response.json(); })
       .then(function (data) {
         toast(data.message, data.ok ? "success" : "error");
-        if (data.ok) setCartCount(data.count);
+        if (data.ok) {
+          flyToCart(form);
+          setTimeout(function () { setCartCount(data.count); }, calm ? 0 : 650);
+          if (button && button.classList.contains("round-btn")) {
+            button.classList.add("added");
+            setTimeout(function () { button.classList.remove("added"); }, 1200);
+          }
+        }
       })
       .catch(function () { form.submit(); }) // fall back to a normal post
       .finally(function () { if (button) button.disabled = false; });
@@ -160,7 +245,12 @@
       .then(function (data) {
         if (data.login) { window.location.href = data.login; return; }
         toast(data.message, data.ok ? "success" : "error");
-        if (data.ok && button) button.setAttribute("aria-pressed", data.saved ? "true" : "false");
+        if (data.ok && button) {
+          button.setAttribute("aria-pressed", data.saved ? "true" : "false");
+          button.classList.remove("pop");
+          void button.offsetWidth; // restart the animation
+          if (data.saved) button.classList.add("pop");
+        }
       })
       .catch(function () { form.submit(); });
   });

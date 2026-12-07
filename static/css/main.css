@@ -1032,3 +1032,126 @@ a.account-stat:hover { transform: translateY(-2px); box-shadow: var(--shadow); c
   body, .slip-page { background: #fff; padding: 0; }
   .slip { box-shadow: none; padding: 0; border-radius: 0; }
 }
+
+/* =====================================================================
+   16. Motion: tracking road, scroll reveal, hero entrance, cart & heart
+   Everything here is decoration. Without JavaScript, or with "reduce
+   motion" turned on (see the media query above), all content is visible
+   and still. Only transform/opacity are animated (smooth on cheap phones).
+   ===================================================================== */
+
+/* ---------- Tracking: the delivery road ---------- */
+.road { position: relative; display: flex; align-items: center; gap: .5rem; margin: 1.5rem 0 .5rem; padding: 1.4rem .25rem .25rem; }
+.road-start, .road-end { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--color-primary-light); color: var(--color-primary); }
+.road-track { position: relative; flex: 1; height: 8px; border-radius: 999px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, var(--color-border) 0 14px, transparent 14px 22px), var(--color-bg); }
+.road-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  animation: road-fill 1.4s var(--ease) .2s both; }
+.road-truck { position: absolute; top: .55rem; left: calc(34px + .75rem); display: flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+  margin-left: -20px; border-radius: 12px; background: var(--color-accent); color: var(--color-ink); box-shadow: var(--shadow);
+  animation: truck-in 1.4s var(--ease) .2s both; }
+/* Where the truck stops for each step (0 = new ... 3 = delivered). */
+.road-step-0 .road-fill { width: 6%; }
+.road-step-1 .road-fill { width: 36%; }
+.road-step-2 .road-fill { width: 68%; }
+.road-step-3 .road-fill { width: 100%; }
+.road-step-0 .road-truck { left: calc(34px + .75rem + (100% - 68px - 1.5rem) * .06); }
+.road-step-1 .road-truck { left: calc(34px + .75rem + (100% - 68px - 1.5rem) * .36); }
+.road-step-2 .road-truck { left: calc(34px + .75rem + (100% - 68px - 1.5rem) * .68); }
+.road-step-3 .road-truck { left: calc(100% - 34px - .5rem); }
+.road-moving .road-truck { animation: truck-in 1.4s var(--ease) .2s both, truck-bump .5s ease-in-out 1.6s infinite; }
+.road-moving .road-fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+  animation: shine 1.6s linear infinite; }
+.road-done .road-end { background: var(--color-success); color: #fff; animation: pop .5s var(--ease) 1.5s both; }
+@keyframes road-fill { from { width: 0; } }
+@keyframes truck-in { from { left: calc(34px + .75rem); opacity: 0; } 15% { opacity: 1; } }
+@keyframes truck-bump { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-2deg); } }
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+/* ---------- Tracking: timeline steps appear one by one ---------- */
+.timeline-animated li { animation: fade-up .45s var(--ease) both; }
+.timeline-animated li:nth-child(2) { animation-delay: .15s; }
+.timeline-animated li:nth-child(3) { animation-delay: .3s; }
+.timeline-animated li:nth-child(4) { animation-delay: .45s; }
+.timeline-animated li.done::before, .timeline-animated li.current::before { transform-origin: top; animation: line-grow .5s var(--ease) both; animation-delay: inherit; }
+.timeline-animated .done .timeline-dot { animation: pop .45s var(--ease) both; animation-delay: inherit; }
+.timeline-animated .current .timeline-dot { animation: pulse-ring 1.8s ease-out 1s infinite; }
+@keyframes line-grow { from { transform: scaleY(0); } }
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, .55); }
+  70% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } }
+.status-result { animation: fade-up .5s var(--ease) both; }
+
+/* ---------- Home: hero entrance ---------- */
+.hero-text > * { animation: fade-up .7s var(--ease) both; }
+.hero-text > :nth-child(2) { animation-delay: .08s; }
+.hero-text > :nth-child(3) { animation-delay: .16s; }
+.hero-text > :nth-child(4) { animation-delay: .24s; }
+.hero-text > :nth-child(5) { animation-delay: .32s; }
+.hero .highlight { position: relative; }
+.hero .highlight::after { transform-origin: left; animation: draw-line .8s var(--ease) .6s both; }
+@keyframes draw-line { from { transform: scaleX(0); } }
+.hero-art { animation: hero-art-in .9s var(--ease) .15s both; }
+@keyframes hero-art-in { from { opacity: 0; transform: translateY(20px) scale(.96); } }
+.float-card-1 { animation: fade-up .6s var(--ease) .7s both, float 5s ease-in-out 1.3s infinite; }
+.float-card-2 { animation: fade-up .6s var(--ease) .9s both, float 6s ease-in-out 1.5s infinite reverse; }
+.trust-list li { animation: fade-up .5s var(--ease) both; }
+.trust-list li:nth-child(2) { animation-delay: .1s; }
+.trust-list li:nth-child(3) { animation-delay: .2s; }
+.trust-list li:nth-child(4) { animation-delay: .3s; }
+.trust-icon { transition: transform .3s var(--ease); }
+.trust-list li:hover .trust-icon { transform: rotate(-8deg) scale(1.1); }
+.steps li { transition: transform .3s var(--ease), box-shadow .3s var(--ease); }
+.steps li:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+.step-icon .icon { transition: transform .4s var(--ease); }
+.steps li:hover .step-icon .icon { transform: scale(1.15) rotate(-6deg); }
+
+/* ---------- Scroll reveal (main.js adds .reveal, then .in when visible) ---------- */
+.js .reveal { opacity: 0; transform: translateY(26px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.js .reveal.in { opacity: 1; transform: none; }
+.js .reveal-d1 { transition-delay: .07s; }
+.js .reveal-d2 { transition-delay: .14s; }
+.js .reveal-d3 { transition-delay: .21s; }
+.js .reveal-d4 { transition-delay: .28s; }
+.js .reveal-d5 { transition-delay: .35s; }
+
+/* ---------- Products ---------- */
+.product-card { transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease); }
+.product-card .round-btn { transition: transform .2s var(--ease), background-color .2s; }
+.product-card .round-btn:hover { transform: rotate(90deg) scale(1.08); }
+.round-btn.added { background: var(--color-success); animation: pop .4s var(--ease); }
+.badge-low { animation: soft-blink 2.4s ease-in-out infinite; }
+@keyframes soft-blink { 50% { opacity: .65; } }
+.save-btn .icon { transition: transform .2s var(--ease); }
+.save-btn:active .icon { transform: scale(.8); }
+.save-btn.pop .icon { animation: heart-pop .5s var(--ease); }
+@keyframes heart-pop { 0% { transform: scale(1); } 30% { transform: scale(1.4); } 60% { transform: scale(.9); } 100% { transform: scale(1); } }
+.product-gallery img { animation: zoom-in .7s var(--ease) both; }
+@keyframes zoom-in { from { opacity: 0; transform: scale(.94); } }
+.product-info > * { animation: fade-up .5s var(--ease) both; }
+.product-info > :nth-child(2) { animation-delay: .06s; }
+.product-info > :nth-child(3) { animation-delay: .12s; }
+.product-info > :nth-child(4) { animation-delay: .18s; }
+.product-info > :nth-child(n+5) { animation-delay: .24s; }
+/* The little picture that flies into the cart (made by main.js). */
+.fly-to-cart { position: fixed; z-index: 200; width: 64px; height: 64px; border-radius: 14px; object-fit: cover; pointer-events: none;
+  box-shadow: var(--shadow-lg); background: var(--color-surface); }
+
+/* Busy button (checkout "Place order" can only be pressed once). */
+.btn.is-busy { opacity: .8; cursor: progress; }
+.btn.is-busy::before { content: ""; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Account: security and activity ---------- */
+.security-actions { display: grid; gap: .75rem; margin: 1rem 0 1.5rem; }
+.security-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 0;
+  padding: .9rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg); }
+.security-action p { margin: .15rem 0 0; }
+.activity-list { list-style: none; margin: .5rem 0 0; padding: 0; border-left: 2px solid var(--color-border); }
+.activity-list li { position: relative; display: flex; flex-direction: column; padding: .45rem 0 .45rem 1rem; }
+.activity-list li::before { content: ""; position: absolute; left: -6px; top: .85rem; width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary); }
+.activity-list .activity-login_failed::before, .activity-list .activity-locked::before, .activity-list .activity-blocked::before { background: var(--color-error); }
+.activity-list .activity-password_reset::before, .activity-list .activity-logout_everywhere::before { background: var(--color-accent); }

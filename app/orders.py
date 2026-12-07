@@ -2,6 +2,8 @@
 
 import secrets
 
+import psycopg
+
 STATUSES = ("new", "confirmed", "out_for_delivery", "delivered", "cancelled")
 # Steps shown on the customer's tracking timeline.
 TIMELINE = ("new", "confirmed", "out_for_delivery", "delivered")
@@ -17,12 +19,35 @@ class OrderError(Exception):
     """Raised when stock changed between the cart and placing the order."""
 
 
+class DuplicateOrder(Exception):
+    """This checkout key was already used: the order exists (nothing was changed)."""
+
+
+def find_by_key(conn, customer_id: int, order_key: str | None) -> str | None:
+    """The code of the order placed with this one-time checkout key, if any."""
+    if not order_key:
+        return None
+    row = conn.execute("SELECT code FROM orders WHERE customer_id = %s AND order_key = %s",
+                       (customer_id, order_key)).fetchone()
+    return row["code"] if row else None
+
+
 def place(conn, customer: dict, raw_cart: dict[int, int], area: dict, min_order: int, free_over: int) -> str:
     """Create the order in ONE transaction and return its code.
 
     Products are locked (FOR UPDATE) and prices/stock re-read here, so two
     customers cannot buy the last item twice, and browser prices are never used.
     """
+    try:
+        return _place(conn, customer, raw_cart, area, min_order, free_over)
+    except psycopg.errors.UniqueViolation as error:
+        # The whole transaction was rolled back (stock untouched).
+        if "idx_orders_customer_key" in str(error):
+            raise DuplicateOrder() from None
+        raise
+
+
+def _place(conn, customer: dict, raw_cart: dict[int, int], area: dict, min_order: int, free_over: int) -> str:
     from app.site_settings import delivery_fee
 
     with conn.transaction():
@@ -56,11 +81,12 @@ def place(conn, customer: dict, raw_cart: dict[int, int], area: dict, min_order:
                 break
         order = conn.execute(
             """INSERT INTO orders (code, customer_name, phone, address, landmark,
-                   delivery_area_id, delivery_area_name, note, subtotal, delivery_fee, total, customer_id)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                   delivery_area_id, delivery_area_name, note, subtotal, delivery_fee, total, customer_id,
+                   order_key)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
             (code, customer["name"], customer["phone"], customer["address"], customer["landmark"],
              area["id"], area["name_en"], customer["note"], subtotal, fee, subtotal + fee,
-             customer.get("customer_id")),
+             customer.get("customer_id"), customer.get("order_key") or None),
         ).fetchone()
 
         for p, qty in items:

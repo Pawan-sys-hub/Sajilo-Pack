@@ -1,0 +1,10 @@
+{# Animated delivery road above the tracking timeline. Needs `order` and `timeline`
+   (not shown for cancelled orders). The truck drives to the current step. #}
+{% from "partials/icons.html" import icon %}
+{% set step = timeline.index(order.status) %}
+<div class="road road-step-{{ step }}{% if order.status == 'out_for_delivery' %} road-moving{% endif %}{% if order.status == 'delivered' %} road-done{% endif %}" aria-hidden="true">
+  <span class="road-start">{{ icon('store', 18) }}</span>
+  <span class="road-track"><span class="road-fill"></span></span>
+  <span class="road-truck">{{ icon('truck', 22) }}</span>
+  <span class="road-end">{{ icon('home', 18) }}</span>
+</div>

@@ -111,6 +111,8 @@ LIMITS = {
     "login": (10, 900),
     "customer_login": (10, 900),
     "signup": (5, 3600),
+    "password_check": (8, 900),   # change password / delete account re-checks
+    "data_export": (5, 3600),
 }
 
 

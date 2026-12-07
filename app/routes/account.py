@@ -1,9 +1,11 @@
 """Customer account pages: sign up, log in, my orders, addresses, saved items, profile."""
 
+import json
+from datetime import date, datetime
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from app import accounts, orders, site_settings
 from app.accounts import current_customer, require_customer
@@ -83,7 +85,11 @@ async def login_submit(request: Request):
     if customer["must_change_password"]:
         flash(request, "account.msg_set_new_password", "error")
         return redirect("/account/password")
-    flash(request, "account.msg_logged_in", name=customer["name"])
+    if customer.get("failed_since_last"):
+        # Someone typed a wrong password since the last visit: tell the owner.
+        flash(request, "account.msg_failed_attempts", "error", count=customer["failed_since_last"])
+    else:
+        flash(request, "account.msg_logged_in", name=customer["name"])
     return redirect(next_path)
 
 
@@ -273,10 +279,17 @@ async def saved_toggle(request: Request, product_id: int):
 
 # ---------- Profile, password, delete ----------
 
+def _profile_page(request, customer, values, errors, status_code=200):
+    with get_conn() as conn:
+        events = accounts.recent_events(conn, customer["id"])
+    return page(request, "profile", status_code=status_code, customer=customer, values=values,
+                errors=errors, events=events, section="profile")
+
+
 @router.get("/account/profile")
 def profile(request: Request):
     customer = require_customer(request)
-    return page(request, "profile", customer=customer, values=customer, errors={}, section="profile")
+    return _profile_page(request, customer, customer, {})
 
 
 @router.post("/account/profile")
@@ -294,11 +307,11 @@ async def profile_save(request: Request):
     if values["email"] and not accounts.EMAIL_PATTERN.match(values["email"]):
         errors["email"] = "account.err_email"
     if errors:
-        return page(request, "profile", status_code=400, customer=customer, values={**customer, **values},
-                    errors=errors, section="profile")
-    with get_conn() as conn:
+        return _profile_page(request, customer, {**customer, **values}, errors, status_code=400)
+    with get_conn() as conn, conn.transaction():
         conn.execute("UPDATE customers SET name = %s, email = %s, business_name = %s WHERE id = %s",
                      (values["name"], values["email"], values["business_name"], customer["id"]))
+        accounts.log_event(conn, customer["id"], "profile_updated")
     flash(request, "account.msg_profile_saved")
     return redirect("/account/profile")
 
@@ -316,6 +329,9 @@ async def password_save(request: Request):
     current = str(form.get("current", ""))[:200]
     new = str(form.get("new", ""))[:200]
     confirm = str(form.get("confirm", ""))[:200]
+    if rate_limited(request, "password_check"):
+        return page(request, "password", status_code=429, customer=customer,
+                    error="account.err_too_many", section="profile")
     with get_conn() as conn:
         row = conn.execute("SELECT password_hash FROM customers WHERE id = %s", (customer["id"],)).fetchone()
         error = None
@@ -323,6 +339,10 @@ async def password_save(request: Request):
             error = "account.err_current_password"
         elif password_problem(new, min_length=accounts.CUSTOMER_PASSWORD_MIN):
             error = "account.err_password"
+        elif accounts.weak_password(new, customer["phone"], customer["name"]):
+            error = "account.err_password_weak"
+        elif new == current:
+            error = "account.err_password_same"
         elif new != confirm:
             error = "account.err_confirm"
         if error:
@@ -341,6 +361,9 @@ async def delete_account(request: Request):
     customer = require_customer(request)
     form = await checked_form(request)
     password = str(form.get("password", ""))[:200]
+    if rate_limited(request, "password_check"):
+        flash(request, "account.err_too_many", "error")
+        return redirect("/account/profile#delete")
     with get_conn() as conn:
         row = conn.execute("SELECT password_hash FROM customers WHERE id = %s", (customer["id"],)).fetchone()
         if not verify_password(password, row["password_hash"]):
@@ -350,3 +373,42 @@ async def delete_account(request: Request):
     accounts.end_session(request)
     flash(request, "account.msg_deleted")
     return redirect("/")
+
+
+# ---------- Security: log out other devices, download my data ----------
+
+@router.post("/account/logout-everywhere")
+async def logout_everywhere(request: Request):
+    """Lost phone or used a shared computer: end every other session.
+    This device stays logged in."""
+    customer = require_customer(request)
+    await checked_form(request)
+    with get_conn() as conn:
+        fresh = accounts.end_all_sessions(conn, customer["id"])
+    accounts.start_session(request, fresh)
+    flash(request, "account.msg_logged_out_everywhere")
+    return redirect("/account/profile#security")
+
+
+def _json_default(value):
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    raise TypeError(type(value).__name__)
+
+
+@router.post("/account/data")
+async def download_data(request: Request):
+    """Everything the shop keeps about this customer, as a JSON file.
+    POST (with the CSRF token) so another site cannot trigger the download."""
+    customer = require_customer(request)
+    await checked_form(request)
+    if rate_limited(request, "data_export"):
+        raise HTTPException(status_code=429)
+    with get_conn() as conn, conn.transaction():
+        data = accounts.export_data(conn, customer["id"])
+        accounts.log_event(conn, customer["id"], "data_download")
+    body = json.dumps(data, default=_json_default, ensure_ascii=False, indent=2)
+    return Response(body, media_type="application/json", headers={
+        "Content-Disposition": 'attachment; filename="sajilo-pack-my-data.json"',
+        "Cache-Control": "no-store",
+    })

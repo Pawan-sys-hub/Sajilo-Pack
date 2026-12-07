@@ -229,3 +229,23 @@ CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders (customer_id);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS admin_note TEXT NOT NULL DEFAULT '' CHECK (length(admin_note) <= 1000);
 -- When the customer cancelled it themselves.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancelled_by_customer BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Account activity: what happened to an account, and who did it. Shown to the
+-- customer ("was that me?") and to the shop. No IP addresses, no phone numbers,
+-- no passwords: only the kind of event. Rows older than a year are removed.
+CREATE TABLE IF NOT EXISTS account_events (
+    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    customer_id  INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    event        TEXT NOT NULL CHECK (event IN ('signup', 'login', 'login_failed', 'locked',
+                     'password_changed', 'password_reset', 'blocked', 'unblocked',
+                     'logout_everywhere', 'data_download', 'profile_updated')),
+    by_shop      TEXT NOT NULL DEFAULT '' CHECK (length(by_shop) <= 40),  -- admin username, '' = the customer
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_account_events_customer ON account_events (customer_id, created_at DESC);
+
+-- A one-time key from the checkout page: a double click or a refresh after
+-- "Place order" can never create the same order twice.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_key TEXT CHECK (length(order_key) <= 64);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_customer_key ON orders (customer_id, order_key)
+    WHERE order_key IS NOT NULL;

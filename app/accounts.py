@@ -22,6 +22,31 @@ LOCK_MINUTES = 15
 CUSTOMER_PASSWORD_MIN = 8
 MAX_ADDRESSES = 10
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EVENT_KEEP_DAYS = 365
+
+# Passwords people pick first, which attackers try first. Passwords made only
+# from the phone number, the shop name or these words are refused.
+COMMON_PASSWORDS = {
+    "password", "password1", "password12", "password123", "passw0rd", "12345678a", "a12345678",
+    "abc12345", "abcd1234", "1234abcd", "qwerty123", "qwerty12", "iloveyou1", "nepal123", "nepal1234",
+    "kathmandu1", "kathmandu123", "admin123", "welcome1", "welcome123", "sajilo123", "sajilopack1",
+    "sajilopack123", "asdf1234", "zxcv1234", "1q2w3e4r", "q1w2e3r4", "letmein1", "monkey123",
+}
+
+
+def weak_password(password: str, phone: str = "", name: str = "") -> bool:
+    """True if the password is easy to guess for THIS customer."""
+    low = password.lower()
+    letters_digits = re.sub(r"[^a-z0-9]", "", low)
+    if low in COMMON_PASSWORDS or letters_digits in COMMON_PASSWORDS:
+        return True
+    if phone and (phone in password or phone[-8:] in password):
+        return True
+    first_name = name.split()[0].lower() if name.strip() else ""
+    if len(first_name) >= 3 and re.fullmatch(re.escape(first_name) + r"[0-9@#._-]*", low):
+        return True
+    return len(set(low)) < 4  # e.g. "aaaa1111"
+
 
 # Columns that are safe to load for the logged-in customer (never the hash).
 PUBLIC_COLUMNS = ("id, name, phone, email, business_name, is_active, must_change_password, "
@@ -87,10 +112,65 @@ def end_session(request: Request) -> None:
     request.session.clear()
 
 
-def end_all_sessions(conn, customer_id: int) -> None:
+def end_all_sessions(conn, customer_id: int) -> dict:
+    """Log out every device. Returns the fresh row so the caller can keep THIS
+    device logged in with start_session()."""
     with conn.transaction():
-        conn.execute("UPDATE customers SET session_version = session_version + 1 WHERE id = %s",
-                     (customer_id,))
+        row = conn.execute(
+            f"UPDATE customers SET session_version = session_version + 1 WHERE id = %s RETURNING {PUBLIC_COLUMNS}",
+            (customer_id,)).fetchone()
+        log_event(conn, customer_id, "logout_everywhere")
+    return row
+
+
+# ---------- Account activity ----------
+
+def log_event(conn, customer_id: int, event: str, by_shop: str = "") -> None:
+    """Record what happened to an account (no IP, phone or password is stored).
+    Old rows are trimmed here, so the table never grows without limit."""
+    conn.execute("INSERT INTO account_events (customer_id, event, by_shop) VALUES (%s, %s, %s)",
+                 (customer_id, event, by_shop[:40]))
+    conn.execute("DELETE FROM account_events WHERE customer_id = %s AND created_at < now() - make_interval(days => %s)",
+                 (customer_id, EVENT_KEEP_DAYS))
+
+
+def recent_events(conn, customer_id: int, limit: int = 12) -> list[dict]:
+    return conn.execute(
+        "SELECT event, by_shop, created_at FROM account_events WHERE customer_id = %s "
+        "ORDER BY created_at DESC, id DESC LIMIT %s", (customer_id, limit)).fetchall()
+
+
+def export_data(conn, customer_id: int) -> dict:
+    """Everything the shop keeps about this customer, for "Download my data".
+    Never includes the password hash or internal security counters."""
+    profile = conn.execute(
+        "SELECT name, phone, email, business_name, created_at, last_login_at FROM customers WHERE id = %s",
+        (customer_id,)).fetchone()
+    order_rows = conn.execute(
+        """SELECT id, code, status, customer_name, phone, address, landmark, delivery_area_name, note,
+                  subtotal, delivery_fee, total, created_at
+           FROM orders WHERE customer_id = %s ORDER BY created_at DESC""", (customer_id,)).fetchall()
+    items = {}
+    if order_rows:
+        for item in conn.execute(
+                """SELECT order_id, product_name, unit, unit_price, quantity, line_total FROM order_items
+                   WHERE order_id = ANY(%s) ORDER BY id""", ([o["id"] for o in order_rows],)).fetchall():
+            items.setdefault(item.pop("order_id"), []).append(item)
+    orders_out = []
+    for o in order_rows:
+        o = dict(o)
+        o["items"] = items.get(o.pop("id"), [])
+        orders_out.append(o)
+    return {
+        "about": "Your data at Sajilo Pack. Your password is stored only as a one-way hash and is not included.",
+        "exported_at": datetime.now(timezone.utc),
+        "profile": profile,
+        "addresses": [{k: a[k] for k in ("label", "recipient", "phone", "address", "landmark", "area_name_en", "is_default")}
+                      for a in addresses(conn, customer_id)],
+        "saved_products": [p["name_en"] for p in saved_products(conn, customer_id)],
+        "orders": orders_out,
+        "account_activity": recent_events(conn, customer_id, limit=200),
+    }
 
 
 # ---------- Sign up / log in ----------
@@ -115,6 +195,8 @@ def validate_signup(form) -> tuple[dict, dict]:
         errors["email"] = "account.err_email"
     if password_problem(password, min_length=CUSTOMER_PASSWORD_MIN):
         errors["password"] = "account.err_password"
+    elif weak_password(password, values["phone"], values["name"]):
+        errors["password"] = "account.err_password_weak"
     elif password != confirm:
         errors["confirm"] = "account.err_confirm"
     if form.get("agree") != "on":
@@ -133,6 +215,8 @@ def create_customer(conn, values: dict) -> dict | None:
             (values["name"], values["phone"], values["email"], values["business_name"],
              hash_password(values["password"])),
         ).fetchone()
+        if row:
+            log_event(conn, row["id"], "signup")
     return row
 
 
@@ -153,10 +237,18 @@ def attempt_login(conn, phone: str | None, password: str) -> dict | None:
         with conn.transaction():
             conn.execute("UPDATE customers SET failed_logins = %s, locked_until = %s WHERE id = %s",
                          (0 if locked_until else failed, locked_until, row["id"]))
+            log_event(conn, row["id"], "locked" if locked_until else "login_failed")
         return None
     with conn.transaction():
+        # Failed attempts since the last good login: shown to the customer once.
+        row["failed_since_last"] = conn.execute(
+            """SELECT COUNT(*) AS n FROM account_events
+               WHERE customer_id = %s AND event IN ('login_failed', 'locked')
+                 AND created_at > COALESCE(%s, '-infinity'::timestamptz)""",
+            (row["id"], row["last_login_at"])).fetchone()["n"]
         conn.execute("UPDATE customers SET failed_logins = 0, locked_until = NULL, last_login_at = now() "
                      "WHERE id = %s", (row["id"],))
+        log_event(conn, row["id"], "login")
     return row
 
 
@@ -167,9 +259,10 @@ def change_password(conn, customer_id: int, new_password: str) -> None:
             """UPDATE customers SET password_hash = %s, must_change_password = FALSE,
                    session_version = session_version + 1 WHERE id = %s""",
             (hash_password(new_password), customer_id))
+        log_event(conn, customer_id, "password_changed")
 
 
-def reset_password_by_shop(conn, customer_id: int) -> str:
+def reset_password_by_shop(conn, customer_id: int, by_shop: str = "shop") -> str:
     """The shop resets a forgotten password: returns a one-time password to tell
     the customer by phone. They must choose a new one after logging in."""
     temp = "-".join(secrets.token_hex(2) for _ in range(3))  # e.g. 4f2a-9c1e-07bd
@@ -179,6 +272,7 @@ def reset_password_by_shop(conn, customer_id: int) -> str:
                    failed_logins = 0, locked_until = NULL,
                    session_version = session_version + 1 WHERE id = %s""",
             (hash_password(temp), customer_id))
+        log_event(conn, customer_id, "password_reset", by_shop)
     return temp
 
 
