@@ -1,0 +1,48 @@
+{% from "partials/icons.html" import icon %}
+<footer class="site-footer">
+  <div class="container footer-grid">
+    {# Legal shop details: required on every page. Values come from .env. #}
+    <section aria-labelledby="footer-shop">
+      <h2 id="footer-shop" class="footer-title">{{ t('footer.shop_info') }}</h2>
+      <p class="footer-legal">
+        <strong>{{ shop.legal_name }}</strong><br>
+        {{ t('footer.pan') }}: {{ shop.pan }}<br>
+        {{ shop.address }}<br>
+        {{ t('footer.phone') }}: <a href="tel:{{ shop.phone | replace(' ', '') }}">{{ shop.phone }}</a>
+        {% if shop.email %}<br><a href="mailto:{{ shop.email }}">{{ shop.email }}</a>{% endif %}
+      </p>
+    </section>
+
+    <section aria-labelledby="footer-help">
+      <h2 id="footer-help" class="footer-title">{{ t('footer.help') }}</h2>
+      <ul class="footer-links">
+        <li><a href="/about">{{ t('footer.about') }}</a></li>
+        <li><a href="/delivery">{{ t('footer.delivery') }}</a></li>
+        <li><a href="/privacy">{{ t('footer.privacy') }}</a></li>
+        <li><a href="/terms">{{ t('footer.terms') }}</a></li>
+        <li><a href="/contact">{{ t('footer.contact') }}</a></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="footer-follow">
+      <h2 id="footer-follow" class="footer-title">{{ t('footer.follow') }}</h2>
+      <ul class="footer-links">
+        {% if shop.whatsapp %}
+        <li><a href="https://wa.me/{{ shop.whatsapp }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} {{ t('footer.whatsapp') }}</a></li>
+        {% endif %}
+        {% if shop.maps_url %}
+        <li><a href="{{ shop.maps_url }}" rel="noopener" target="_blank">{{ icon('map', 18) }} {{ t('footer.maps') }}</a></li>
+        {% endif %}
+        {% if shop.business_url %}
+        <li><a href="{{ shop.business_url }}" rel="noopener" target="_blank">{{ t('footer.google_business') }}</a></li>
+        {% endif %}
+        {% if shop.facebook_url %}
+        <li><a href="{{ shop.facebook_url }}" rel="noopener" target="_blank">{{ t('footer.facebook') }}</a></li>
+        {% endif %}
+      </ul>
+    </section>
+  </div>
+  <div class="container footer-bottom">
+    <p>{{ t('footer.note') }}</p>
+  </div>
+</footer>

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{# Generic error page: shows no internal details. #}
+{% block title %}{{ t('error.title') }} | {{ t('site.name') }}{% endblock %}
+{% block content %}
+<section class="container section narrow">
+  <h1>{{ t('error.title') }}</h1>
+  <p>{{ t('error.text') }}</p>
+  <a class="btn btn-primary" href="/">{{ t('error.back_home') }}</a>
+</section>
+{% endblock %}

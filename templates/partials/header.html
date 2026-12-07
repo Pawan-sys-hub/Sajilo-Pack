@@ -1,0 +1,27 @@
+{% from "partials/icons.html" import icon %}
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="/" aria-label="{{ t('a11y.home') }}">
+      <img src="{{ LOGO_URL }}" alt="" width="40" height="40">
+      <span class="brand-name">{{ t('site.name') }}</span>
+    </a>
+
+    <form class="search" action="/products" method="get" role="search">
+      <label class="visually-hidden" for="site-search">{{ t('search.label') }}</label>
+      <input id="site-search" name="q" type="search" maxlength="80"
+             placeholder="{{ t('search.placeholder') }}" autocomplete="off">
+      <button type="submit" class="search-btn">
+        {{ icon('search', 20) }}<span class="visually-hidden">{{ t('search.button') }}</span>
+      </button>
+    </form>
+
+    {# Wide-screen navigation. Phones use the bottom bar instead. #}
+    <nav class="top-nav" aria-label="{{ t('a11y.main_nav') }}">
+      <a href="/products">{{ t('nav.products') }}</a>
+      <a href="/kits">{{ t('nav.kits') }}</a>
+      <a href="/bulk">{{ t('nav.bulk') }}</a>
+      <a href="/order-status">{{ t('nav.track') }}</a>
+      <a class="nav-cart" href="/cart">{{ icon('cart', 20) }}<span>{{ t('nav.cart') }}</span></a>
+    </nav>
+  </div>
+</header>

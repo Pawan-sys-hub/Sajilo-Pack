@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ t('error.404_title') }} | {{ t('site.name') }}{% endblock %}
+{% block content %}
+<section class="container section narrow">
+  <h1>{{ t('error.404_title') }}</h1>
+  <p>{{ t('error.404_text') }}</p>
+  <a class="btn btn-primary" href="/">{{ t('error.back_home') }}</a>
+</section>
+{% endblock %}

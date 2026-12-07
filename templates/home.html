@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-inner">
+    <div class="hero-text">
+      <h1>{{ t('home.hero_title') }}</h1>
+      <p class="lead">{{ t('home.hero_text') }}</p>
+      <div class="button-row">
+        <a class="btn btn-primary" href="/products">{{ t('home.shop_now') }} {{ icon('arrow-right', 20) }}</a>
+        <a class="btn btn-outline" href="/bulk">{{ t('home.bulk_quote') }}</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="trust" aria-label="{{ t('home.trust_years') }}">
+  <ul class="container trust-list">
+    <li>{{ icon('shield') }}<span>{{ t('home.trust_years') }}</span></li>
+    <li>{{ icon('cash') }}<span>{{ t('home.trust_cod') }}</span></li>
+    <li>{{ icon('receipt') }}<span>{{ t('home.trust_pan') }}</span></li>
+    <li>{{ icon('truck') }}<span>{{ t('home.trust_valley') }}</span></li>
+  </ul>
+</section>
+
+{# Phase 2 adds: category chips and popular products here.
+   Phase 3 adds: delivery areas and charges. #}
+
+<section class="container section">
+  <div class="kits-banner">
+    <div>
+      <h2>{{ t('home.kits_title') }}</h2>
+      <p>{{ t('home.kits_text') }}</p>
+    </div>
+    <a class="btn btn-accent" href="/kits">{{ t('home.kits_button') }}</a>
+  </div>
+</section>
+
+<section class="container section">
+  <div class="card bulk-card">
+    {{ icon('building', 32) }}
+    <div>
+      <h2>{{ t('home.bulk_title') }}</h2>
+      <p>{{ t('home.bulk_text') }}</p>
+    </div>
+    <a class="btn btn-primary" href="/bulk">{{ t('home.bulk_quote') }}</a>
+  </div>
+</section>
+{% endblock %}

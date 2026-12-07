@@ -1,0 +1,9 @@
+{% from "partials/icons.html" import icon %}
+{# Bottom navigation, shown on phones only (hidden by CSS on wider screens). #}
+<nav class="bottom-nav" aria-label="{{ t('a11y.bottom_nav') }}">
+  <a href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>{{ icon('home') }}<span>{{ t('nav.home') }}</span></a>
+  <a href="/products" {% if request.url.path.startswith('/products') %}aria-current="page"{% endif %}>{{ icon('grid') }}<span>{{ t('nav.products') }}</span></a>
+  <a href="/kits" {% if request.url.path.startswith('/kits') %}aria-current="page"{% endif %}>{{ icon('box') }}<span>{{ t('nav.kits') }}</span></a>
+  <a href="/order-status" {% if request.url.path.startswith('/order-status') %}aria-current="page"{% endif %}>{{ icon('truck') }}<span>{{ t('nav.track') }}</span></a>
+  <a href="/cart" {% if request.url.path.startswith('/cart') %}aria-current="page"{% endif %}>{{ icon('cart') }}<span>{{ t('nav.cart') }}</span></a>
+</nav>
