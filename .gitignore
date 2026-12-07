@@ -1,0 +1,26 @@
+# Secrets: never commit
+.env
+*.env.local
+
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Uploaded product photos (live data, not code)
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Database dumps and backups
+*.sql.gz
+*.dump
+backups/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
