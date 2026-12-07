@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+{% block title %}Inquiry from {{ inquiry.name }}{% endblock %}
+{% block content %}
+<div class="admin-head"><h1>Inquiry: {{ inquiry.name }}</h1><a class="btn btn-ghost" href="/admin/inquiries">{{ icon('arrow-left', 18) }} All inquiries</a></div>
+<div class="admin-two">
+  <section class="admin-card">
+    <dl class="mini-details">
+      <div><dt>Name</dt><dd>{{ inquiry.name }}</dd></div>
+      {% if inquiry.business_name %}<div><dt>Business</dt><dd>{{ inquiry.business_name }}</dd></div>{% endif %}
+      <div><dt>Phone</dt><dd><a href="tel:{{ inquiry.phone }}">{{ inquiry.phone }}</a></dd></div>
+      <div><dt>Call time</dt><dd>{{ inquiry.preferred_time | capitalize }}</dd></div>
+      <div><dt>Received</dt><dd>{{ inquiry.created_at | nepal_date(True) }}</dd></div>
+      {% if inquiry.called_at %}<div><dt>First called</dt><dd>{{ inquiry.called_at | nepal_date(True) }}</dd></div>{% endif %}
+    </dl>
+    <h2 class="h3">What they need</h2>
+    <p class="pre">{{ inquiry.needs }}</p>
+    {% if inquiry.rough_quantity %}<h2 class="h3">Rough quantity</h2><p>{{ inquiry.rough_quantity }}</p>{% endif %}
+    <div class="button-row">
+      <a class="btn btn-ghost" href="tel:{{ inquiry.phone }}">{{ icon('phone', 18) }} Call</a>
+      <a class="btn btn-whatsapp" href="{{ whatsapp_link('977' ~ inquiry.phone, 'Namaste ' ~ inquiry.name ~ ', this is Sajilo Pack about your bulk inquiry.') }}" rel="noopener" target="_blank">{{ icon('chat', 18) }} WhatsApp</a>
+    </div>
+  </section>
+  <section class="admin-card">
+    <h2>Follow-up</h2>
+    <form method="post" action="/admin/inquiries/{{ inquiry.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <fieldset class="field"><legend>Status</legend>
+        <div class="chip-radios">{% for s in statuses %}<label class="chip-radio"><input type="radio" name="status" value="{{ s }}" {% if inquiry.status == s %}checked{% endif %}><span>{{ s | capitalize }}</span></label>{% endfor %}</div></fieldset>
+      <div class="field"><label for="quotation_amount">Quotation amount (Rs)</label><input id="quotation_amount" name="quotation_amount" type="number" min="0" step="1" value="{{ inquiry.quotation_amount if inquiry.quotation_amount is not none else '' }}"></div>
+      <div class="field"><label for="admin_notes">Notes</label><textarea id="admin_notes" name="admin_notes" rows="5" maxlength="2000">{{ inquiry.admin_notes }}</textarea></div>
+      <button type="submit" class="btn btn-primary">{{ icon('check', 18) }} Save</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

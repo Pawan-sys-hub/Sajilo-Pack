@@ -1,0 +1,49 @@
+{% extends "admin/base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+<div class="admin-head"><h1>Analytics</h1>
+  <nav class="chips" aria-label="Period">{% for d in (7, 30, 90, 365) %}<a class="chip chip-small" href="/admin/analytics?days={{ d }}" {% if period == d %}aria-current="true"{% endif %}>{{ d }} days</a>{% endfor %}</nav>
+</div>
+<p class="muted small">Only this shop's own data. No cookies or third-party trackers are used. Cancelled orders are not counted.</p>
+<div class="stat-grid">
+  <div class="stat-card"><span>{{ icon('list', 24) }}</span><strong>{{ totals.orders }}</strong><small>Orders</small></div>
+  <div class="stat-card"><span>{{ icon('cash', 24) }}</span><strong>{{ totals.value | rupees }}</strong><small>Order value</small></div>
+  <div class="stat-card"><span>{{ icon('receipt', 24) }}</span><strong>{{ totals.average | int | rupees }}</strong><small>Average order</small></div>
+</div>
+
+<section class="admin-card">
+  <h2>Orders per day (last {{ per_day | length }} days)</h2>
+  {# Bar chart drawn as SVG: bar heights are attributes, so no inline styles are needed. #}
+  {% set w = 720 %}{% set h = 160 %}{% set bw = w / (per_day | length) %}
+  <svg class="bar-chart" viewBox="0 0 {{ w }} {{ h + 24 }}" role="img" aria-label="Orders per day chart. Highest day: {{ max_day }} orders.">
+    <line x1="0" y1="{{ h }}" x2="{{ w }}" y2="{{ h }}" class="axis"/>
+    {% for d in per_day %}
+      {% set bh = (d.orders / max_day * (h - 10)) if d.orders else 0 %}
+      <rect x="{{ (loop.index0 * bw + 1) | round(1) }}" y="{{ (h - bh) | round(1) }}" width="{{ [bw - 2, 1] | max | round(1) }}" height="{{ bh | round(1) }}" rx="2"><title>{{ d.day }}: {{ d.orders }} orders</title></rect>
+    {% endfor %}
+    <text x="0" y="{{ h + 18 }}">{{ per_day[0].day.strftime('%d %b') }}</text>
+    <text x="{{ w }}" y="{{ h + 18 }}" text-anchor="end">{{ per_day[-1].day.strftime('%d %b') }}</text>
+  </svg>
+</section>
+
+<div class="admin-two">
+  <section class="admin-card">
+    <h2>Most viewed products</h2>
+    {% if viewed %}<table class="data-table"><tbody>{% for r in viewed %}
+      <tr><td><a href="/admin/products/{{ r.id }}">{{ r.name_en }}</a><meter min="0" max="{{ max_views }}" value="{{ r.views }}">{{ r.views }}</meter></td><td class="num">{{ r.views }} views</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="muted">No product views yet.</p>{% endif %}
+  </section>
+  <section class="admin-card">
+    <h2>Most ordered products</h2>
+    {% if ordered %}<table class="data-table"><tbody>{% for r in ordered %}
+      <tr><td>{{ r.product_name }}<meter min="0" max="{{ max_qty }}" value="{{ r.qty }}">{{ r.qty }}</meter></td><td class="num">{{ r.qty }} sold<br><small class="muted">{{ r.value | rupees }}</small></td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="muted">No orders yet.</p>{% endif %}
+  </section>
+</div>
+<section class="admin-card">
+  <h2>Orders by delivery area</h2>
+  {% if by_area %}<table class="data-table"><thead><tr><th>Area</th><th class="num">Orders</th><th class="num">Value</th></tr></thead><tbody>{% for r in by_area %}
+    <tr><td>{{ r.area }}<meter min="0" max="{{ max_area }}" value="{{ r.orders }}">{{ r.orders }}</meter></td><td class="num">{{ r.orders }}</td><td class="num">{{ r.value | rupees }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="muted">No orders yet.</p>{% endif %}
+</section>
+{% endblock %}

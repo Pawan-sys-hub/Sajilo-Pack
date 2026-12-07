@@ -1,0 +1,26 @@
+{% extends "admin/base.html" %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<div class="admin-head"><h1>Orders</h1>
+  <a class="btn btn-ghost" href="{{ url_with('/admin/orders.csv', filters) }}">{{ icon('list', 18) }} Download CSV</a></div>
+<form class="admin-filters" method="get">
+  <label for="q" class="visually-hidden">Search</label>
+  <input id="q" name="q" type="search" value="{{ filters.q }}" placeholder="Code, name or phone">
+  <label for="status" class="visually-hidden">Status</label>
+  <select id="status" name="status"><option value="">All statuses</option>
+    {% for s in statuses %}<option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ t('order_status.' ~ s) }}</option>{% endfor %}</select>
+  <label for="date_from">From</label><input id="date_from" name="date_from" type="date" value="{{ filters.date_from }}">
+  <label for="date_to">To</label><input id="date_to" name="date_to" type="date" value="{{ filters.date_to }}">
+  <button class="btn btn-ghost" type="submit">Filter</button>
+</form>
+<div class="table-wrap"><table class="data-table">
+  <thead><tr><th>Code</th><th>Date</th><th>Customer</th><th>Area</th><th class="num">Total</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+  <tr><td><a href="/admin/orders/{{ o.id }}">{{ o.code }}</a></td><td>{{ o.created_at | nepal_date(True) }}</td>
+      <td>{{ o.customer_name }}<br><small class="muted">{{ o.phone }}</small></td><td>{{ o.delivery_area_name }}</td>
+      <td class="num">{{ o.total | rupees }}</td><td><span class="status-pill status-{{ o.status }}">{{ t('order_status.' ~ o.status) }}</span></td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No orders match.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

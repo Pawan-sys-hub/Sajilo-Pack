@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ 'Edit kit' if kit else 'New kit' }}{% endblock %}
+{% block content %}
+<div class="admin-head"><h1>{{ 'Edit kit: ' ~ kit.name_en if kit else 'New kit' }}</h1><a class="btn btn-ghost" href="/admin/kits">{{ icon('arrow-left', 18) }} All kits</a></div>
+{% if errors %}<p class="note note-error" role="alert">{{ icon('alert', 18) }} {{ errors.values() | join(' ') }}</p>{% endif %}
+<form method="post" action="{{ '/admin/kits/' ~ kit.id if kit else '/admin/kits/new' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="admin-form-grid">
+    <section class="admin-card">
+      <h2>Kit details</h2>
+      <div class="field"><label for="name_en">Name (English) *</label><input id="name_en" name="name_en" maxlength="120" required value="{{ values.name_en or '' }}" placeholder="Small restaurant kit"></div>
+      <div class="field"><label for="name_ne">Name (Nepali)</label><input id="name_ne" name="name_ne" maxlength="120" lang="ne" value="{{ values.name_ne or '' }}"></div>
+      <div class="field"><label for="description_en">Description (English)</label><textarea id="description_en" name="description_en" rows="3" maxlength="2000">{{ values.description_en or '' }}</textarea></div>
+      <div class="field"><label for="description_ne">Description (Nepali)</label><textarea id="description_ne" name="description_ne" rows="3" maxlength="2000" lang="ne">{{ values.description_ne or '' }}</textarea></div>
+      <div class="field-row">
+        <div class="field"><label for="sort_order">Order on page</label><input id="sort_order" name="sort_order" type="number" value="{{ values.sort_order or 0 }}"></div>
+        <label class="check"><input type="checkbox" name="is_visible" {% if values.is_visible %}checked{% endif %}> Show in the shop</label>
+      </div>
+    </section>
+    <section class="admin-card">
+      <h2>Products in this kit</h2>
+      <p class="hint">Choose products and quantities. Empty rows are ignored. Prices always come from the product list.</p>
+      <div class="kit-rows">
+        {% for pid, qty in rows %}
+        <div class="field-row kit-row">
+          <div class="field"><label for="product-{{ loop.index }}" class="visually-hidden">Product {{ loop.index }}</label>
+            <select id="product-{{ loop.index }}" name="product_id"><option value="">Choose a product</option>
+              {% for p in products %}<option value="{{ p.id }}" {% if pid == p.id %}selected{% endif %}>{{ p.name_en }} ({{ p.price | rupees }}/{{ p.unit }})</option>{% endfor %}</select></div>
+          <div class="field field-qty"><label for="qty-{{ loop.index }}" class="visually-hidden">Quantity {{ loop.index }}</label>
+            <input id="qty-{{ loop.index }}" name="quantity" type="number" min="1" max="10000" value="{{ qty }}"></div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+  <button type="submit" class="btn btn-primary btn-lg">{{ icon('check', 20) }} Save kit</button>
+</form>
+{% if kit %}
+<form method="post" action="/admin/kits/{{ kit.id }}/delete" class="danger-zone" data-confirm="Delete this kit? Products are not affected.">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit" class="btn btn-danger">{{ icon('trash', 18) }} Delete kit</button>
+</form>
+{% endif %}
+{% endblock %}

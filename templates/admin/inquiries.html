@@ -1,0 +1,20 @@
+{% extends "admin/base.html" %}
+{% block title %}Bulk inquiries{% endblock %}
+{% block content %}
+<div class="admin-head"><h1>Bulk inquiries</h1></div>
+<nav class="chips admin-tabs" aria-label="Filter by status">
+  <a class="chip chip-small" href="/admin/inquiries" {% if not status %}aria-current="true"{% endif %}>All</a>
+  {% for s in statuses %}<a class="chip chip-small" href="/admin/inquiries?status={{ s }}" {% if status == s %}aria-current="true"{% endif %}>{{ s | capitalize }}</a>{% endfor %}
+</nav>
+<div class="table-wrap"><table class="data-table">
+  <thead><tr><th>Received</th><th>Name</th><th>Needs</th><th>Call time</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for i in inquiries %}
+  <tr><td>{{ i.created_at | nepal_date(True) }}</td>
+      <td><a href="/admin/inquiries/{{ i.id }}">{{ i.name }}</a>{% if i.business_name %}<br><small class="muted">{{ i.business_name }}</small>{% endif %}</td>
+      <td>{{ i.needs[:80] }}{% if i.needs | length > 80 %}…{% endif %}</td><td>{{ i.preferred_time | capitalize }}</td>
+      <td><span class="status-pill inq-{{ i.status }}">{{ i.status | capitalize }}</span></td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No inquiries.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
